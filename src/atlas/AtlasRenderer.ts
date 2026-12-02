@@ -1,0 +1,126 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import raw from './data.json';
+import pt from './pt.json';
+import { createKinematics } from './kinematics.js';
+
+export const atlas = raw;
+export const names = pt.groups as Record<string, string[]>;
+export const notes = pt.notes as Record<string, { does: string; where: string; fails: string }>;
+export const regions = pt.regions as Record<string, string>;
+type Part = typeof raw.bones[number];
+type Record3D = { data: Part; mesh: THREE.Mesh; holder: THREE.Group; material: THREE.MeshStandardMaterial; moves: { s: number; v: THREE.Vector3; d: number }[] };
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
+export class AtlasRenderer {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(36, 1, 0.01, 30);
+  readonly renderer: THREE.WebGLRenderer;
+  readonly controls: OrbitControls;
+  readonly records: Record3D[] = [];
+  readonly kin = createKinematics();
+  private gas: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>[] = [];
+  private root: THREE.Group | null = null;
+  private selected = '';
+  private region = 'all';
+  private explodeNow = 0;
+  private lastExplode = -1;
+  private matrix = new THREE.Matrix4();
+  private offset = new THREE.Vector3();
+  private observer: ResizeObserver;
+  loaded = false;
+  constructor(private host: HTMLElement, onPick: (group: string) => void) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.5;
+    this.renderer.domElement.setAttribute('aria-label', 'Modelo 3D do motor. Arraste para girar e use a roda do mouse para aproximar. Selecione peças também na lista Explorar.');
+    this.host.append(this.renderer.domElement);
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.minDistance = 0.25; this.controls.maxDistance = 7;
+    this.scene.add(new THREE.HemisphereLight(0xc9e1ef, 0x65745c, 3));
+    const key = new THREE.DirectionalLight(0xfff5e5, 4); key.position.set(1, 2, 3); this.scene.add(key);
+    const rim = new THREE.DirectionalLight(0xb5d4ff, 3); rim.position.set(-2, 0.6, -2); this.scene.add(rim);
+    const grid = new THREE.GridHelper(4, 40, 0x33413e, 0x25302f); grid.position.y = -0.3; this.scene.add(grid);
+    this.home(0);
+    this.observer = new ResizeObserver(() => this.resize()); this.observer.observe(host);
+    let down = { x: 0, y: 0 };
+    this.renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+    this.renderer.domElement.addEventListener('pointerup', e => {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      const mouse = new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1);
+      const ray = new THREE.Raycaster(); ray.setFromCamera(mouse, this.camera);
+      const meshes = this.records.filter(r => r.mesh.visible && r.material.opacity > 0.15).map(r => r.mesh);
+      const hit = ray.intersectObjects(meshes, false)[0];
+      if (hit) { const r = this.records.find(r => r.mesh === hit.object); if (r) onPick(r.data.group); }
+    });
+  }
+  async load() {
+    const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/engine.glb`);
+    this.root = gltf.scene;
+    const lookup = new Map(raw.bones.map(b => [b.id, b]));
+    const meshes: THREE.Mesh[] = [];
+    this.root.traverse(obj => { if (obj instanceof THREE.Mesh) meshes.push(obj); });
+    for (const mesh of meshes) {
+      const data = lookup.get(mesh.name);
+      if (!data) { mesh.visible = false; continue; }
+      const pal = raw.palette[data.mat as keyof typeof raw.palette];
+      const material = new THREE.MeshStandardMaterial({ color: pal.c, roughness: pal.r, metalness: pal.m });
+      mesh.material = material;
+      const holder = new THREE.Group(); holder.matrixAutoUpdate = false;
+      mesh.parent!.add(holder); holder.add(mesh);
+      this.records.push({ data, mesh, holder, material, moves: data.ex.map(([s, x, y, z]) => ({ s, v: new THREE.Vector3(x, y, z), d: 0 })) });
+    }
+    const far = [0, 0, 0, 0];
+    for (const r of this.records) for (const m of r.moves) far[m.s] = Math.max(far[m.s], m.v.length());
+    for (const r of this.records) for (const m of r.moves) m.d = 0.32 * (1 - m.v.length() / (far[m.s] || 1));
+    this.scene.add(this.root);
+    const geo = new THREE.CylinderGeometry(raw.kin.bore / 2 - 0.001, raw.kin.bore / 2 - 0.001, 1, 24); geo.translate(0, 0.5, 0);
+    for (let i = 0; i < 4; i++) {
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false }));
+      mesh.position.set(raw.kin.cylX[i], 0, 0); mesh.raycast = () => {}; this.scene.add(mesh); this.gas.push(mesh);
+    }
+    this.loaded = true; this.resize();
+  }
+  select(group: string) { this.selected = group; }
+  filter(region: string) { this.region = region; }
+  home(explode: number) {
+    this.controls.target.set(0, 0.17 + explode * 0.16, 0);
+    const d = 1.0 + explode * 0.64;
+    this.camera.position.set(-d * 0.92, d * 0.62 + 0.17, d * 1.13);
+    this.controls.update();
+  }
+  resize() {
+    const { clientWidth: w, clientHeight: h } = this.host;
+    if (!w || !h) return;
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.renderer.setSize(w, h);
+  }
+  update(dt: number, angle: number, explode: number, xray: boolean, showCycle: boolean) {
+    if (this.lastExplode !== explode) { this.home(explode); this.lastExplode = explode; }
+    this.explodeNow += (explode - this.explodeNow) * Math.min(1, dt * 7);
+    for (const r of this.records) {
+      this.offset.set(0, 0, 0);
+      for (const m of r.moves) { const a = clamp((clamp(this.explodeNow - (m.s - 1)) - m.d) / 0.68); this.offset.addScaledVector(m.v, a * a * (3 - 2 * a)); }
+      r.holder.matrix.makeTranslation(this.offset.x, this.offset.y, this.offset.z).multiply(this.kin.matrix(r.data, angle, this.matrix));
+      r.holder.matrixWorldNeedsUpdate = true;
+      const selected = this.selected === r.data.group;
+      let opacity = xray && !r.data.run ? (r.data.shell ? 0.12 : 0.035) : 1;
+      if (this.region !== 'all' && r.data.region !== this.region) opacity = 0.035;
+      if (selected) opacity = 1;
+      r.material.opacity = opacity; r.material.transparent = opacity < 1; r.material.depthWrite = opacity === 1;
+      r.material.emissive.setHex(selected ? 0x6f9d35 : 0x000000); r.material.emissiveIntensity = selected ? 0.55 : 0;
+    }
+    const cols: Record<string, number> = { power: 0xffa357, exhaust: 0x9eacba, intake: 0x66c9ed, compression: 0xb194ff };
+    this.gas.forEach((g, i) => {
+      g.visible = showCycle && explode < 0.1;
+      const crown = this.kin.pinY(i, angle) + raw.kin.ch;
+      g.position.y = crown; g.scale.y = Math.max(0.0005, raw.kin.deck + raw.kin.roof - crown);
+      g.material.color.setHex(cols[this.kin.strokeOf(i, angle)]);
+    });
+    this.controls.update(); this.renderer.render(this.scene, this.camera);
+  }
+  dispose() { this.observer.disconnect(); this.controls.dispose(); this.renderer.dispose(); }
+}
