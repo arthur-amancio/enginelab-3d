@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import raw from './data.json';
 import pt from './pt.json';
@@ -59,7 +60,7 @@ export class AtlasRenderer {
     });
   }
   async load() {
-    const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/engine.glb`);
+    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${import.meta.env.BASE_URL}models/engine.glb`);
     this.root = gltf.scene;
     const lookup = new Map(raw.bones.map(b => [b.id, b]));
     const meshes: THREE.Mesh[] = [];
@@ -83,20 +84,39 @@ export class AtlasRenderer {
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false }));
       mesh.position.set(raw.kin.cylX[i], 0, 0); mesh.raycast = () => {}; this.scene.add(mesh); this.gas.push(mesh);
     }
-    this.loaded = true; this.resize();
+    this.loaded = true; this.resize(); this.home(0);
   }
   select(group: string) { this.selected = group; }
   filter(region: string) { this.region = region; }
   home(explode: number) {
-    this.controls.target.set(0, 0.17 + explode * 0.16, 0);
-    const d = 1.0 + explode * 0.64;
-    this.camera.position.set(-d * 0.92, d * 0.62 + 0.17, d * 1.13);
+    const box = new THREE.Box3();
+    for (const r of this.records) {
+      r.mesh.geometry.computeBoundingBox(); r.mesh.updateMatrix();
+      const partBox = r.mesh.geometry.boundingBox!.clone().applyMatrix4(r.mesh.matrix);
+      const offset = new THREE.Vector3();
+      for (const m of r.moves) { const a = clamp((clamp(explode - (m.s - 1)) - m.d) / 0.68); offset.addScaledVector(m.v, a * a * (3 - 2 * a)); }
+      box.union(partBox.translate(offset));
+    }
+    if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, .16, 0), new THREE.Vector3(.7, .7, .7));
+    const center = box.getCenter(new THREE.Vector3());
+    const dir = new THREE.Vector3(-.92, .62, 1.13).normalize();
+    const right = new THREE.Vector3().crossVectors(dir, this.camera.up).normalize();
+    const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+    let hx = 0, hy = 0, hz = 0;
+    for (let i = 0; i < 8; i++) {
+      const corner = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(center);
+      hx = Math.max(hx, Math.abs(corner.dot(right))); hy = Math.max(hy, Math.abs(corner.dot(up))); hz = Math.max(hz, Math.abs(corner.dot(dir)));
+    }
+    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const distance = (Math.max(hx / (t * this.camera.aspect), hy / t) + hz * .5) * 1.17;
+    this.controls.target.copy(center); this.camera.position.copy(center).addScaledVector(dir, distance);
+    this.controls.maxDistance = Math.max(7, distance * 2); this.camera.far = Math.max(30, distance * 4); this.camera.updateProjectionMatrix();
     this.controls.update();
   }
   resize() {
     const { clientWidth: w, clientHeight: h } = this.host;
     if (!w || !h) return;
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.renderer.setSize(w, h);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.renderer.setSize(w, h); if (this.loaded) this.home(Math.max(0, this.lastExplode));
   }
   update(dt: number, angle: number, explode: number, xray: boolean, showCycle: boolean) {
     if (this.lastExplode !== explode) { this.home(explode); this.lastExplode = explode; }
@@ -110,7 +130,8 @@ export class AtlasRenderer {
       let opacity = xray && !r.data.run ? (r.data.shell ? 0.12 : 0.035) : 1;
       if (this.region !== 'all' && r.data.region !== this.region) opacity = 0.035;
       if (selected) opacity = 1;
-      r.material.opacity = opacity; r.material.transparent = opacity < 1; r.material.depthWrite = opacity === 1;
+      if (r.material.transparent !== (opacity < 1)) { r.material.transparent = opacity < 1; r.material.needsUpdate = true; }
+      r.material.opacity = opacity; r.material.depthWrite = opacity === 1;
       r.material.emissive.setHex(selected ? 0x6f9d35 : 0x000000); r.material.emissiveIntensity = selected ? 0.55 : 0;
     }
     const cols: Record<string, number> = { power: 0xffa357, exhaust: 0x9eacba, intake: 0x66c9ed, compression: 0xb194ff };

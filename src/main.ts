@@ -179,7 +179,7 @@ function frame(now: number) {
 }
 try {
   model = new AtlasRenderer($('viewer'), selectPart);
-  model.load().then(() => { $('loading').hidden = true; $('partCount').textContent = `${model.records.length} peças originais`; feedback('Modelo carregado. Ligue a ignição ou explore o ciclo em câmera lenta.'); }).catch(() => { $('loading').innerHTML = 'Não foi possível carregar o modelo. Reinicie o servidor local e recarregue a página.'; });
+  model.load().then(() => { $('loading').hidden = true; $('partCount').textContent = `${model.records.length} peças originais`; feedback('Modelo carregado. Ligue a ignição ou explore o ciclo em câmera lenta.'); }).catch((error: unknown) => { console.error('Falha ao carregar o modelo Atlas:', error); $('loading').innerHTML = 'Não foi possível carregar o modelo. Reinicie o servidor local e recarregue a página.'; });
   requestAnimationFrame(frame);
 } catch { $('loading').textContent = 'WebGL indisponível. Ative a aceleração gráfica e tente Chrome ou Edge atualizado.'; }
 // Instrumentação somente no servidor de desenvolvimento, para testes de integração repetíveis.

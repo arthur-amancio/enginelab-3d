@@ -1,0 +1,40 @@
+name: Validar EngineLab 3D
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  mvp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Testes de integração no navegador
+        shell: bash
+        run: |
+          npm run dev > /tmp/enginelab-vite.log 2>&1 &
+          export CHROMIUM_PATH="$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath())")"
+          npm run test:browser
+          PORT=4173 npm start > /tmp/enginelab-static.log 2>&1 &
+          BASE_URL=http://localhost:4173 PRODUCTION=1 npm run test:browser
+      - name: Montar pacote para apresentação offline
+        run: |
+          mkdir -p offline/scripts
+          cp -r dist licenses offline/
+          cp scripts/serve.mjs offline/scripts/
+          cp Iniciar-EngineLab.bat README.md LICENSE offline/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EngineLab-3D-offline
+          path: offline/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-validacao
+          path: test-results/
