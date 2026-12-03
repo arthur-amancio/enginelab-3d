@@ -125,6 +125,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-hold]')
 }
 const keys: Record<string, Pedal> = { Space: 'throttle', KeyB: 'brake', KeyC: 'clutch', KeyE: 'starter' };
 window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if ($<HTMLDialogElement>('help').open || $<HTMLDialogElement>('credits').open) return;
   const target = e.target as HTMLElement;
   // Busca mantém a digitação; sliders continuam com ←/→ e Tab. Atalhos funcionam após ajustar pedais/volume.

@@ -81,6 +81,8 @@ try {
   });
   await check('Tab/Enter e setas dos controles nativos continuam acessíveis', async () => {
     await page.locator('#volume').focus(); const before = Number(await page.locator('#volume').inputValue()); await page.keyboard.press('ArrowRight'); assert.equal(Number(await page.locator('#volume').inputValue()), before + 1);
+    const modifier = await page.locator('#volume').evaluate(e => { const event = new KeyboardEvent('keydown', { code: 'KeyR', key: 'r', ctrlKey: true, bubbles: true, cancelable: true }); e.dispatchEvent(event); return { prevented: event.defaultPrevented, ignition: document.querySelector('#ignition').getAttribute('aria-pressed') }; });
+    assert.equal(modifier.prevented, false); assert.equal(modifier.ignition, 'false');
     await page.keyboard.press('Tab'); assert.notEqual(await page.evaluate(() => document.activeElement.id), 'volume');
     await page.locator('[data-mode="explore"]').focus(); await page.keyboard.press('Enter');
     await page.locator('#system').focus(); const original = await page.locator('#system').inputValue(); await page.keyboard.press('ArrowDown'); assert.notEqual(await page.locator('#system').inputValue(), original);
