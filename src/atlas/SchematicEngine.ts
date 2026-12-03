@@ -48,7 +48,7 @@ export class SchematicEngine {
   }
   select(part:string){this.selected=part;}
   filter(region:string){this.region=region;}
-  pick(ray:T.Raycaster){const hits=ray.intersectObjects(this.pieces.map(p=>p.mesh),false);return this.pieces.find(p=>p.mesh===hits[0]?.object)?.part;}
+  pick(ray:T.Raycaster){const hits=ray.intersectObjects(this.pieces.filter(p=>p.mesh.visible).map(p=>p.mesh),false);return this.pieces.find(p=>p.mesh===hits[0]?.object)?.part;}
   bounds(explode:number){return new T.Box3(new T.Vector3(-this.profile.cylinders/4*.115-.1,-.11-explode*.03,-.21-explode*.05),new T.Vector3(this.profile.cylinders/4*.115+.06,.36+explode*.12,.21+explode*.05));}
   update(angle:number,explode:number,xray:boolean,showCycle:boolean){
     const p=this.profile, a=new T.Vector3(),b=new T.Vector3(),axis=new T.Vector3();
