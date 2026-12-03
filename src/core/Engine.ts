@@ -11,11 +11,9 @@ import { EngineConfig, SimulationState } from './types';
 export class Engine {
   private config: EngineConfig;
   private state: SimulationState;
-  private firingAngle: number;
 
   constructor(config: EngineConfig) {
     this.config = config;
-    this.firingAngle = (4 * Math.PI) / config.cylinders;
     this.state = {
       rpm: 0,
       throttle: 0,
@@ -67,8 +65,9 @@ export class Engine {
     const cylinders = this.config.cylinders;
     let modTorque = 0;
     for (let i = 0; i < cylinders; i++) {
-      const phase = crankAngle - (i * this.firingAngle);
-      const normalizedPhase = ((phase % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      const fire = this.config.fireAt?.[i] ?? this.config.firingOrder.indexOf(i+1) * 720 / cylinders;
+      const phase = crankAngle - fire * Math.PI / 180;
+      const normalizedPhase = ((phase % (4 * Math.PI)) + 4 * Math.PI) % (4 * Math.PI);
       const pulse = Math.exp(-Math.pow((normalizedPhase - 0.3) * 4, 2));
       modTorque += pulse;
     }
@@ -113,12 +112,12 @@ export class Engine {
   applyStarter(dt: number): void {
     if (this.state.isStarterEngaged && this.state.ignitionOn) {
       const targetRPM = 1500;
-      const starterTorque = 80;
+      const starterTorque = 80 * Math.pow(this.config.displacement / 2, .65);
       const rpmError = targetRPM - this.state.rpm;
       const torque = Math.sign(rpmError) * Math.min(Math.abs(rpmError * 0.3), starterTorque);
       const alpha = torque / this.config.flywheelInertia;
       this.state.rpm += alpha * dt * (30 / Math.PI);
-      if (this.state.rpm >= 800) {
+      if (this.state.rpm >= Math.min(800, this.config.idleRPM * .95)) {
         this.state.isRunning = true;
         this.state.isStarterEngaged = false;
       }
@@ -149,8 +148,7 @@ export class Engine {
   }
 
   getCylinderFiringAngle(cylinderIndex: number): number {
-    const totalAngle = 4 * Math.PI;
-    const cylinderSpacing = totalAngle / this.config.cylinders;
-    return (this.state.crankAngle + cylinderIndex * cylinderSpacing) % totalAngle;
+    const fire=this.config.fireAt?.[cylinderIndex] ?? this.config.firingOrder.indexOf(cylinderIndex+1)*720/this.config.cylinders;
+    return ((this.state.crankAngle-fire*Math.PI/180)%(4*Math.PI)+4*Math.PI)%(4*Math.PI);
   }
 }

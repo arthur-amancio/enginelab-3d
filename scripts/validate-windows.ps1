@@ -35,6 +35,10 @@ try {
   if (-not $ready) { throw 'O iniciador .bat nao disponibilizou localhost:3000.' }
   node tests/demo.mjs
   if ($LASTEXITCODE -ne 0) { throw 'Falha na jornada de demo Windows.' }
+  $env:PROFILE_RESULTS = Join-Path $results 'profiles'
+  node tests/profiles-browser.mjs
+  if ($LASTEXITCODE -ne 0) { throw 'Falha nos perfis de motor Windows.' }
+  if (-not (Test-Path (Join-Path $demo 'audio-demonstracao/v12-60-aceleracao.wav'))) { throw 'Amostra V12 ausente no ZIP.' }
   if (Get-ChildItem $demo -Directory -Recurse -Filter 'node_modules') { throw 'Runtime criou node_modules.' }
   [ordered]@{ platform = 'Windows'; node = (node --version); folder = $demo; commit = $env:TESTED_COMMIT; launcher = 'Iniciar-EngineLab.bat'; npmInRuntime = $false; nodeModules = $false; originalModelSHA256 = (Get-FileHash (Join-Path $demo 'dist/models/engine.glb') -Algorithm SHA256).Hash.ToLower(); listeningTest = $false; result = 'passed' } | ConvertTo-Json | Set-Content (Join-Path $results 'launcher-validation.json') -Encoding utf8
 } finally {
