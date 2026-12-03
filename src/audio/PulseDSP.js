@@ -4,12 +4,16 @@
  * A mesma classe roda no AudioWorklet e na geração offline das amostras de escuta.
  */
 export class PulseDSP {
-  constructor(sampleRate=48000){this.sr=sampleRate;this.phase=0;this.rpm=0;this.load=0;this.gain=0;this.seed=937;this.low=[0,0];this.dc=[0,0];this.last=[0,0];this.voices=[];this.pulseCount=0;this.lastCylinder=0;this.peak=0;this.profile=null;this.ref=null;this.time=0;}
-  setProfile(profile){this.profile=profile;this.voices=[];this.phase=0;this.rpm=0;this.low=[0,0];this.last=[0,0];this.dc=[0,0];this.gain=0;this.pulseCount=0;this.seed=937;}
+  constructor(sampleRate=48000){this.sr=sampleRate;this.phase=0;this.rpm=0;this.load=0;this.gain=0;this.seed=937;this.low=[0,0];this.dc=[0,0];this.last=[0,0];this.voices=[];this.pulseCount=0;this.lastCylinder=0;this.peak=0;this.profile=null;this.ref=null;this.time=0;this.lastOutput=[0,0];this.outgoing=[0,0];this.fadeRemaining=0;this.fadeTotal=Math.round(this.sr*.012);}
+  setProfile(profile){this.outgoing=[...this.lastOutput];this.fadeRemaining=this.fadeTotal;this.ref=null;this.lastCylinder=0;this.profile=profile;this.voices=[];this.phase=0;this.rpm=0;this.low=[0,0];this.last=[0,0];this.dc=[0,0];this.gain=0;this.pulseCount=0;this.seed=937;}
   setState(state,time=this.time){this.ref={...state,time};}
   noise(){this.seed=(1664525*this.seed+1013904223)>>>0;return this.seed/2147483648-1;}
+  finish(out){
+    if(this.fadeRemaining>0){const k=this.fadeRemaining--/this.fadeTotal;out=out.map((x,ch)=>x*(1-k)+this.outgoing[ch]*k);}
+    this.lastOutput=out;this.peak=Math.max(Math.abs(out[0]),Math.abs(out[1]));return out;
+  }
   tick(){
-    const p=this.profile,s=this.ref;if(!p||!s)return [0,0];
+    const p=this.profile,s=this.ref;if(!p||!s)return this.finish([0,0]);
     const dt=1/this.sr;this.time+=dt;
     const active=s.isRunning||s.isStarterEngaged;
     // Se o host parar de atualizar, fecha o som (aba suspensa/desconexão).
@@ -57,6 +61,6 @@ export class PulseDSP {
       const high=this.low[ch]-this.last[ch]+.995*this.dc[ch];this.last[ch]=this.low[ch];this.dc[ch]=high;
       out[ch]=Math.tanh(high*2.3)*this.gain*.9;
     }
-    this.peak=Math.max(Math.abs(out[0]),Math.abs(out[1]));return out;
+    return this.finish(out);
   }
 }
