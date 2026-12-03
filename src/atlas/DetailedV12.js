@@ -41,6 +41,7 @@ export class DetailedV12 {
       const batches=new Map();for(const m of group.children){if(!m.isMesh||moving.has(m)||Array.isArray(m.material))continue;const list=batches.get(m.material)??[];list.push(m);batches.set(m.material,list);}
       for(const [material,meshes] of batches){if(meshes.length<2)continue;const signature=m=>JSON.stringify([!!m.geometry.index,Object.entries(m.geometry.attributes).map(([k,v])=>[k,v.itemSize,v.normalized,v.array.constructor.name])]);if(!meshes.every(m=>signature(m)===signature(meshes[0])))continue;const geos=meshes.map(m=>{m.updateMatrix();return m.geometry.clone().applyMatrix4(m.matrix);});const geometry=mergeGeometries(geos);geos.forEach(g=>g.dispose());if(geometry){meshes.forEach(m=>m.removeFromParent());group.add(new THREE.Mesh(geometry,material));}}
     }
+    for(const group of [...this.cylinders.flatMap(c=>[...c.inValves,...c.exValves]),...this.assembly.camshaftMeshes.map(c=>c.group)])group.traverse(o=>o.userData.articulated=true);
     this.selected='';this.region='all';this.meshes=[];
     this.root.traverse(o=>{if(!o.isMesh)return;let parent=o;while(parent&&!parent.userData.part)parent=parent.parent;o.userData.part=parent?.userData.part??'block';
       o.material=o.material.clone();if(o.material.metalness>.65){o.material.metalness=.65;o.material.roughness=Math.max(.28,o.material.roughness);}
@@ -61,15 +62,15 @@ export class DetailedV12 {
       const throwAngle=theta+degToRad(CYLINDERS[i].throwAngle),px=-Math.sin(throwAngle)*r,py=Math.cos(throwAngle)*r;
       c.rodGroup.position.set(px,py,c.cylZ);c.rodGroup.rotation.z=-Math.atan2(c.pistonGroup.position.x-px,c.pistonGroup.position.y-py);
       const lift=(start,end)=>phase>=start&&phase<=end?Math.sin((phase-start)/(end-start)*Math.PI)**2:0;
-      for(const [valves,springs,n,max] of [[c.inValves,c.inSprings,lift(350,590),.105],[c.exValves,c.exSprings,lift(130,370),.1]])valves.forEach((v,j)=>{v.position.x=v.userData.baseX-n*max*Math.sin(bank);v.position.y=v.userData.baseY-n*max*Math.cos(bank);if(springs[j])springs[j].scale.y=1-n*.35;});
+      for(const [valves,springs,n,max] of [[c.inValves,c.inSprings,lift(340,580),.105],[c.exValves,c.exSprings,lift(140,380),.1]])valves.forEach((v,j)=>{v.position.x=v.userData.baseX-n*max*Math.sin(bank);v.position.y=v.userData.baseY-n*max*Math.cos(bank);if(springs[j])springs[j].scale.y=1-n*.35;});
       c.fireMesh.visible=showCycle&&explode<.2;c.fireMesh.material.color.setHex({power:0xffa357,exhaust:0x9eacba,intake:0x66c9ed,compression:0xb194ff}[strokeOf(this.profile,i,angle)]);c.fireMesh.material.opacity=.3;
     }
     // Acionamentos mecânicos; geometria de gases não interfere na simulação normal.
-    for(const pulley of a.feadPulleys)if(pulley.mesh)pulley.mesh.rotation.z=theta*(pulley.ratio??1);
+    for(const pulley of a.feadPulleys)pulley.group.rotation.z=theta*pulley.ratio*pulley.dir;
     for(const mesh of this.meshes){
       if(this.cylinders.some(c=>c.fireMesh===mesh||c.sparkGlow===mesh))continue;
       const key=mesh.userData.part,selected=this.selected===key,filtered=this.region!=='all'&&v12Parts[key]?.region!==this.region;
-      const opacity=selected?1:filtered?.035:xray&&['block','intake','heads'].includes(key)?.10:mesh.userData.originalOpacity;
+      const opacity=selected?1:filtered?.035:xray&&!mesh.userData.articulated&&['block','intake','heads'].includes(key)?.10:mesh.userData.originalOpacity;
       if(mesh.material.transparent!==(opacity<1)){mesh.material.transparent=opacity<1;mesh.material.needsUpdate=true;}
       mesh.material.opacity=opacity;mesh.material.depthWrite=opacity===1;if(mesh.material.emissive)mesh.material.emissive.setHex(selected?0x425d22:0);
     }

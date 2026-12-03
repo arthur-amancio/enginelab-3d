@@ -25,6 +25,7 @@ Roda as jornadas demo e perfis contra essa instância. Confere COMMIT, hash do A
 - Capacidade do governador escalada pela cilindrada: com a curva nova, V12 ficava abaixo da lenta de 750 RPM em neutro. Mantém possibilidade de apagar sob carga.
 - Troca de perfil cancela nós/ganhos anteriores com fade e invalida carregamentos assíncronos antigos; nenhuma combustão residual após RPM zero/reset.
 - Mesclas de geometrias só ocorrem entre atributos compatíveis, sem erros de Three.js no console. Articulações e conjuntos permanecem separados.
+- No raio X, válvulas e comandos móveis permanecem opacos; pico de levantamento alinhado aos ressaltos do modelo de origem. Polias seguem o grupo, razão e direção do upstream. Regressões verificam esses pontos.
 - V12 tem numeração correta A1–A6/B1–B6; seis moentes no referencial corrigido para o PMS de cada cilindro. Modelo original I4 e atalhos preservados.
 
 ## Conferir no notebook da feira

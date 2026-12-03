@@ -13,7 +13,9 @@ test('HRL detalhado: 12 pistões, 48 válvulas, moentes e bielas consistentes du
     for(const c of model.cylinders){assert.ok(Math.abs(c.pistonGroup.position.distanceTo(c.rodGroup.position)-1.62)<1e-9);assert.ok(Math.abs(Math.hypot(c.rodGroup.position.x,c.rodGroup.position.y)-.452)<1e-9);}
     for(let i=0;i<6;i++){const x=model.cylinders[i].rodGroup.position,y=model.cylinders[i+6].rodGroup.position;assert.ok(Math.abs(x.x-y.x)+Math.abs(x.y-y.y)<1e-9);}
     for(const cam of a.camshaftMeshes)assert.equal(cam.group.rotation.z,angle*Math.PI/360);
+    for(const pulley of a.feadPulleys)assert.ok(Math.abs(pulley.group.rotation.z-angle*Math.PI/180*pulley.ratio*pulley.dir)<1e-9);
   }
+  for(const [i,c] of model.cylinders.entries())for(const [phase,valves,max] of [[460,c.inValves,.105],[260,c.exValves,.1]] as const){model.update(profiles[1].fireAt[i]+phase,0,true,true);for(const valve of valves){assert.ok(Math.abs(valve.position.y-(valve.userData.baseY-max*Math.cos(c.bankAngleRad)))<1e-9);valve.traverse(m=>{if((m as any).isMesh)assert.ok((m as any).material.opacity>.9,'Válvula móvel deve permanecer visível no raio X');});}}
   for(const explode of [0,1,2,3]){model.update(0,explode,true,true);const box=model.bounds(explode);assert.ok(Number.isFinite(box.max.length()));}
   model.dispose();
 });

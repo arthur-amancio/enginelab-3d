@@ -107,7 +107,7 @@ $('engineSelect').addEventListener('change',()=>{
   $('rpmMax').textContent=(session.profile.redline/1000).toLocaleString('pt-BR');
   $('groupsTag').textContent=session.profile.detail==='atlas'?'58 GRUPOS':'13 CONJUNTOS';
   $('partCount').textContent=session.profile.detail==='atlas'?'211 peças originais':'12 cilindros · 48 válvulas';
-  $('system').innerHTML=session.profile.detail==='atlas'?'<option value="all">Todos os sistemas</option>'+Object.entries(regions).map(([id,label])=>`<option value="${id}">${label}</option>`).join(''):'<option value="all">Todos os componentes</option><option value="bottom">Pistões, bielas e virabrequim</option><option value="top">Cilindros e válvulas</option>';
+  $('system').innerHTML=session.profile.detail==='atlas'?'<option value="all">Todos os sistemas</option>'+Object.entries(regions).map(([id,label])=>`<option value="${id}">${label}</option>`).join(''):'<option value="all">Todos os componentes</option><option value="bottom">Bloco, mecânica e lubrificação</option><option value="top">Cabeçotes, válvulas e admissão</option><option value="side">Escape, turbos e recirculação</option><option value="front">Correias e acessórios</option>';
   $<HTMLInputElement>('search').value='';$('partDetail').innerHTML='<p>Selecione uma peça deste motor para conhecer sua função.</p>';renderParts();
   setMode(presentation.mode);feedback(`Selecionado: ${session.profile.name}. Áudio gerado com Engine Simulator; perfil anterior parado e silenciado.`);
 });
