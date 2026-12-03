@@ -1,6 +1,6 @@
 # Registro de validação do MVP
 
-Execução em 02/12/2026, no ambiente Cloud Linux, com Node.js 24 e Chromium instalado no sistema. Os comandos para Windows foram preparados e revisados, mas **não foram executados em Windows** nesta sessão. O computador da feira ainda deve passar pela conferência local descrita no README.
+Validação inicial em 02/12/2026, no ambiente Cloud Linux, com Node.js 24 e Chromium instalado no sistema. Na validação inicial, os comandos Windows não haviam sido executados. Em 03/12 foi acrescentada a validação específica descrita abaixo. O computador da feira ainda deve passar pela conferência local descrita no README.
 
 ## Verificações automatizadas
 
@@ -35,3 +35,20 @@ Execução em 02/12/2026, no ambiente Cloud Linux, com Node.js 24 e Chromium ins
 ## Limites da evidência
 
 SwiftShader verifica renderização funcional, mas não mede desempenho da GPU da feira. A suíte verifica que há sinal de áudio e que ele recebe RPM/carga; a qualidade sonora exige escuta humana no sistema de som final. Não foram testados Safari, Firefox, dispositivos móveis físicos nem o iniciador em Windows. O bloqueio de rede externa demonstra independência de serviços remotos durante as jornadas; Node.js e os arquivos já devem estar instalados/copiados no computador de destino.
+
+
+## Validação adicional de 03/12 — Windows e projetor
+
+Base conferida antes de editar: PR #1 aberta, branch `feat/mvp-enginelab` limpa e sincronizada em `c6ba3294ab5cbfa10d9edfda30341e7e289c49c1`. Build, modelo, modos e licenças já prontos foram preservados. Não houve refatoração de física nem do sintetizador.
+
+Problemas reproduzidos: `R` era ignorado quando o foco permanecia no slider de volume; os pedais estavam fora da área inicial tanto em 1366×768 quanto em 1920×1080. As correções limitam-se ao tratamento de foco/teclas e ao ajuste de altura para projetores. A busca conserva a digitação; Tab, Enter/Espaço em botões e setas de sliders/seletores continuam utilizáveis.
+
+O job **Windows 22 — ZIP offline e projetor**, em `windows-latest`, depende do build Linux e usa Node.js 22. `actions/download-artifact` baixa e extrai o ZIP `EngineLab-3D-offline` em `EngineLab Demo com espacos`, fora da árvore do repositório. `scripts/validate-windows.ps1` confere `COMMIT.txt`, hash do modelo, ausência de `package.json`/`node_modules`, executa o `.bat` real e espera HTTP 200 em localhost. A instalação de Playwright ocorre somente na pasta das ferramentas de teste; o processo iniciado pelo `.bat` recebe comandos npm/npx/yarn/pnpm bloqueados.
+
+`tests/demo.mjs` testa o bundle de produção entregue, sem `window.__lab` nem instrumentação incorporada ao produto. Bloqueia e registra qualquer tentativa de acesso a outra origem. Confere exploração/desmontagem, ignição/partida, aceleração, freio, embreagem, marcha, desligamento, os quatro tempos, atalhos após foco em controles, navegação nativa e todos os controles essenciais nos dois projetores. Verifica também se indicadores cabem dentro de seus painéis, para não aceitar somente ausência de rolagem horizontal.
+
+Áudio: o teste observa AudioContext, sinal de saída real e frequência do primeiro oscilador em marcha lenta, aceleração, retorno à marcha lenta e câmera lenta visual pausada. Para o I4, a frequência esperada de combustão é `RPM / 30` Hz; a comparação admite 12% pela suavização e atualização da telemetria durante transientes. Após desligar, verifica RPM zero e saída abaixo de 0,00001. Isso **não** verifica qualidade sonora por escuta nem sincronismo amostra a amostra com a fase do virabrequim.
+
+A evidência exata de cada execução está no artefato **validacao-windows-offline**: `report.json` (plataforma, Node, commit, verificações, medições de áudio, chamadas externas e erros), `launcher-validation.json`, logs do iniciador e capturas em 1366×768/1920×1080. O resultado só deve ser considerado aprovado quando esse job estiver verde. O ZIP tem `COMMIT.txt`, correspondente ao SHA testado.
+
+Ainda requer conferência física: GPU e fluidez do notebook, áudio HDMI/alto-falantes, volume, ruído/clipping, latência percebida, enquadramento real/zoom do projetor, energia e ensaio de arrancada. Roteiro e plano B em `DEMO-90-SEGUNDOS.md`.

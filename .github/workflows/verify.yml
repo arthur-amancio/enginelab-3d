@@ -1,5 +1,7 @@
 name: Validar EngineLab 3D
 on: [push, pull_request]
+env:
+  TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 permissions:
   contents: read
 jobs:
@@ -7,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TESTED_COMMIT }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,9 +30,10 @@ jobs:
       - name: Montar pacote para apresentação offline
         run: |
           mkdir -p offline/scripts
-          cp -r dist licenses offline/
+          cp -r dist licenses docs offline/
           cp scripts/serve.mjs offline/scripts/
           cp Iniciar-EngineLab.bat README.md LICENSE offline/
+          echo "$TESTED_COMMIT" > offline/COMMIT.txt
       - uses: actions/upload-artifact@v4
         with:
           name: EngineLab-3D-offline
@@ -38,3 +43,35 @@ jobs:
         with:
           name: capturas-validacao
           path: test-results/
+
+  windows-offline:
+    name: Windows 22 — ZIP offline e projetor
+    needs: mvp
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TESTED_COMMIT }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Dependencias somente da ferramenta de teste, fora da pasta de apresentacao.
+      - run: npm ci
+      - run: npx playwright install chromium
+      # download-artifact extrai o ZIP efetivamente publicado pela etapa Linux.
+      - uses: actions/download-artifact@v4
+        with:
+          name: EngineLab-3D-offline
+          path: ${{ runner.temp }}/EngineLab Demo com espacos
+      - name: Iniciador BAT real, sem pacotes no runtime
+        shell: pwsh
+        env:
+          OFFLINE_DEMO_DIR: ${{ runner.temp }}/EngineLab Demo com espacos
+        run: ./scripts/validate-windows.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validacao-windows-offline
+          path: test-results/windows-offline/

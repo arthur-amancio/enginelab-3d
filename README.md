@@ -43,7 +43,7 @@ Abra `http://localhost:3001`. `Remove-Item Env:PORT` restaura o padrão para pr�
 4. Teste som, ignição, partida, primeira marcha, freio, câmera lenta e desmontagem. O som só começa após uma interação na página.
 5. Desative a suspensão automática do computador durante a demonstração e confira o volume das caixas de som.
 
-A CI também produz um artefato `EngineLab-3D-offline` com esses arquivos. Extraia o artefato antes de usar. **Node.js não acompanha o pacote**. `node_modules` não é necessário para executar o pacote pronto.
+A CI também produz um artefato `EngineLab-3D-offline` com esses arquivos, documentação e `COMMIT.txt`. A etapa Windows extrai esse mesmo ZIP em uma pasta com espaços e executa o iniciador real. Extraia o artefato antes de usar. **Node.js não acompanha o pacote**. `node_modules` não é necessário para executar o pacote pronto.
 
 ## Controles
 
@@ -78,6 +78,8 @@ npm test
 npm run build
 ```
 
+Para as regressões específicas de projetor/atalhos/áudio no **build pronto**, deixe `npm start` em outro terminal e execute `node tests/demo.mjs` com `BASE_URL=http://localhost:3000`. O resultado fica em `test-results/demo/report.json`. O teste instrumenta APIs nativas do navegador sem acrescentar ganchos ao bundle.
+
 Para os testes de navegador, deixe `npm run dev` em outro terminal. No Windows, use o executável do Chrome instalado:
 
 ```powershell
@@ -96,6 +98,10 @@ Remove-Item Env:PRODUCTION
 ```
 
 A suíte de navegador cobre carga do GLB, teclado, botões, embreagem/câmbio, movimento/freio, Web Audio, relógio educacional, desmontagem, busca, reinício e responsividade em 390/768/1440 px. Bloqueia solicitações externas e falha em erros JavaScript ou HTTP. As capturas ficam em `test-results`.
+
+Nos projetores, os controles principais cabem em 1366×768 e 1920×1080, com zoom do navegador em 100%. Notas longas de peças mantêm rolagem no painel. Depois de usar sliders, `R`, `E`, `B`, `C`, `X` e os modos continuam ativos; `←`/`→` ajustam o slider e `↑`/`↓` comandam o câmbio. Nos seletores, as setas continuam navegando pelas opções; na busca, as letras continuam sendo texto. Botões com foco mantêm Enter/Espaço e a navegação por Tab.
+
+Veja também o [roteiro de 90 segundos, conferência do notebook e plano B](docs/DEMO-90-SEGUNDOS.md).
 
 Os testes de física/cinemática verificam partida, intertravamentos, marcha lenta, limitador, aceleração, freio, apagamento sob carga, reinício, estabilidade temporal, curso de 86 mm, fase das válvulas, comando a meia rotação e integridade SHA-256 do GLB. Veja [docs/VALIDACAO.md](docs/VALIDACAO.md) para o registro de execução e limites do teste no Windows.
 
@@ -131,4 +137,4 @@ Os créditos também estão acessíveis na própria aplicação, no rodapé.
 - A desmontagem em funcionamento é ilustrativa. As colunas de gás aparecem com o motor montado; a câmera lenta não representa o RPM mostrado na telemetria.
 - Os modos de quiz, voz, múltiplos motores, amostras de áudio e persistência do Atlas/Simulator foram deixados fora do MVP.
 - Exige WebGL/WebAssembly e Web Audio. Celulares com GPU fraca podem reduzir a fluidez. Use Chrome/Edge recente com aceleração gráfica.
-- Windows: comandos e iniciador preparados, mas a execução automatizada foi feita em Linux/Chromium. Realize a conferência no computador da feira antes de 04/12/2026.
+- Windows: a CI `windows-offline` valida Node.js 22 e o ZIP em pasta com espaços, separado das dependências de teste. Os relatórios e capturas são publicados em `validacao-windows-offline`. Isso não constitui teste de escuta nem teste do projetor/notebook físico da feira; faça essa conferência antes de 04/12/2026.

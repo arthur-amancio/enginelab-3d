@@ -118,15 +118,21 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-hold]')
   button.addEventListener('pointerdown', e => { e.preventDefault(); button.setPointerCapture(e.pointerId); held[key].add(`pointer-${e.pointerId}`); button.classList.add('held'); if (key === 'starter') void enableAudio(); });
   const release = (e: PointerEvent) => { held[key].delete(`pointer-${e.pointerId}`); button.classList.toggle('held', held[key].size > 0); };
   button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release); button.addEventListener('lostpointercapture', release);
-  // Acionamento por Enter também acessível para os botões de pressão.
-  button.addEventListener('keydown', e => { if (e.code === 'Enter') { e.preventDefault(); held[key].add('enter'); if (key === 'starter') void enableAudio(); } });
-  button.addEventListener('keyup', e => { if (e.code === 'Enter') held[key].delete('enter'); });
-  button.addEventListener('blur', () => held[key].delete('enter'));
+  // Enter e Espaço mantêm o botão pressionado quando ele tem foco pelo teclado.
+  button.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); held[key].add('focus-keyboard'); if (key === 'starter') void enableAudio(); } });
+  button.addEventListener('keyup', e => { if (e.code === 'Enter' || e.code === 'Space') held[key].delete('focus-keyboard'); });
+  button.addEventListener('blur', () => held[key].delete('focus-keyboard'));
 }
 const keys: Record<string, Pedal> = { Space: 'throttle', KeyB: 'brake', KeyC: 'clutch', KeyE: 'starter' };
 window.addEventListener('keydown', e => {
   if ($<HTMLDialogElement>('help').open || $<HTMLDialogElement>('credits').open) return;
-  if ((e.target as HTMLElement).matches('input, select, textarea')) return;
+  const target = e.target as HTMLElement;
+  // Busca mantém a digitação; sliders continuam com ←/→ e Tab. Atalhos funcionam após ajustar pedais/volume.
+  if (e.defaultPrevented || target.isContentEditable || target.matches('input:not([type=range]), textarea')) return;
+  if (target.matches('select') && ['ArrowUp', 'ArrowDown', 'Space', 'Home', 'End'].includes(e.code)) return;
+  // Espaço e Enter preservam o acionamento nativo do botão em foco.
+  if (e.code === 'Space' && target.closest('button, a')) return;
+  if (['KeyR', 'KeyX', 'Digit1', 'Digit2', 'Digit3'].includes(e.code)) e.preventDefault();
   if (e.code in keys) { e.preventDefault(); held[keys[e.code]].add('keyboard'); if (e.code === 'KeyE' && !e.repeat) void enableAudio(); }
   if (e.repeat) return;
   if (e.code === 'KeyR') $('ignition').click();
