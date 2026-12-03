@@ -61,7 +61,7 @@ export class Vehicle {
         // Governador de marcha lenta limitado: sustenta neutro, mas permite o motor apagar sob carga.
         // Compensa o freio-motor na lenta: os perfis grandes não ficam abaixo do alvo em neutro.
         const idleFeedForward = throttle < .01 ? -this.engine.getEngineBraking(s.rpm) : 0;
-        torque += Math.max(0, Math.min(110 * (ratio > 0 ? 1 - engagement * 0.84 : 1), (c.idleRPM - s.rpm) * 0.6 + idleFeedForward));
+        torque += Math.max(0, Math.min(110 * Math.max(1, c.displacement/2) * (ratio > 0 ? 1 - engagement * 0.84 : 1), (c.idleRPM - s.rpm) * 0.6 + idleFeedForward));
         if (cut) torque -= 40;
       } else torque = -Math.min(45, 5 + s.rpm * 0.08);
       s.rpm = Math.max(0, Math.min(c.redline + 200, s.rpm + (torque - coupling) / c.flywheelInertia * dt * 30 / Math.PI));

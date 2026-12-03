@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "v12-60",
+  "engineName": "EngineLab V12 60 graus 6.75",
+  "sourceEngineName": "EngineLab V12 60deg",
+  "sourcePreset": "v12-60.mr",
+  "sampleRate": 48000,
+  "idleRpm": 750,
+  "minRpm": 750,
+  "maxRpm": 5700,
+  "globalGain": 0.91997,
+  "startClip": "start.wav",
+  "shutdownClip": "shutdown.wav",
+  "states": [
+    { "rpm": 750, "load": 0.00000, "clip": "rpm_0750/load_000.wav", "measuredRpm": 750.00000, "loopScore": 0.98603, "seamError": 0.00000 },
+    { "rpm": 750, "load": 0.50000, "clip": "rpm_0750/load_050.wav", "measuredRpm": 750.00000, "loopScore": 0.98502, "seamError": 0.00000 },
+    { "rpm": 750, "load": 1.00000, "clip": "rpm_0750/load_100.wav", "measuredRpm": 750.00000, "loopScore": 0.98390, "seamError": 0.00017 },
+    { "rpm": 1500, "load": 0.00000, "clip": "rpm_1500/load_000.wav", "measuredRpm": 1500.00000, "loopScore": 0.98077, "seamError": 0.00018 },
+    { "rpm": 1500, "load": 0.50000, "clip": "rpm_1500/load_050.wav", "measuredRpm": 1500.00000, "loopScore": 0.97524, "seamError": 0.00009 },
+    { "rpm": 1500, "load": 1.00000, "clip": "rpm_1500/load_100.wav", "measuredRpm": 1500.00000, "loopScore": 0.98066, "seamError": 0.00000 },
+    { "rpm": 2500, "load": 0.00000, "clip": "rpm_2500/load_000.wav", "measuredRpm": 2500.00000, "loopScore": 0.97164, "seamError": 0.00014 },
+    { "rpm": 2500, "load": 0.50000, "clip": "rpm_2500/load_050.wav", "measuredRpm": 2500.00000, "loopScore": 0.97740, "seamError": 0.00000 },
+    { "rpm": 2500, "load": 1.00000, "clip": "rpm_2500/load_100.wav", "measuredRpm": 2500.00000, "loopScore": 0.97533, "seamError": 0.00169 },
+    { "rpm": 4000, "load": 0.00000, "clip": "rpm_4000/load_000.wav", "measuredRpm": 4000.00000, "loopScore": 0.97204, "seamError": 0.00000 },
+    { "rpm": 4000, "load": 0.50000, "clip": "rpm_4000/load_050.wav", "measuredRpm": 4000.00000, "loopScore": 0.97625, "seamError": 0.00044 },
+    { "rpm": 4000, "load": 1.00000, "clip": "rpm_4000/load_100.wav", "measuredRpm": 4000.00000, "loopScore": 0.97778, "seamError": 0.00032 },
+    { "rpm": 5700, "load": 0.00000, "clip": "rpm_5700/load_000.wav", "measuredRpm": 5700.00000, "loopScore": 0.96601, "seamError": 0.00075 },
+    { "rpm": 5700, "load": 0.50000, "clip": "rpm_5700/load_050.wav", "measuredRpm": 5700.00000, "loopScore": 0.97510, "seamError": 0.00158 },
+    { "rpm": 5700, "load": 1.00000, "clip": "rpm_5700/load_100.wav", "measuredRpm": 5700.00000, "loopScore": 0.98025, "seamError": 0.00000 }
+  ]
+}
