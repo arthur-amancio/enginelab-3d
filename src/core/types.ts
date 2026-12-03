@@ -36,6 +36,8 @@ export interface EngineConfig {
   torqueCurve: TorquePoint[];
   compressionRatio: number;
   firingOrder: number[];
+  fireAt?: number[];
+  clutchCapacity?: number;
   intakeRunnerLength: number;
   exhaustHeaderLength: number;
   flywheelInertia: number;

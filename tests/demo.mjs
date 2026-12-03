@@ -21,10 +21,12 @@ await context.route('**/*', route => {
 // Instrumenta apenas APIs nativas no teste; nenhum gancho é adicionado ao bundle entregue.
 await page.addInitScript(() => {
   const NativeAudioContext = window.AudioContext;
-  window.__demoAudio = { context: null, oscillators: [], analysers: [] };
+  window.__demoAudio = { context: null, analysers: [], metrics: null };
+  const NativeWorkletNode=window.AudioWorkletNode;
+  window.AudioWorkletNode=class extends NativeWorkletNode { constructor(...args){super(...args);this.port.addEventListener('message',e=>window.__demoAudio.metrics=e.data);this.port.start();this.port.postMessage({observe:true});} };
+
   window.AudioContext = class extends NativeAudioContext {
     constructor(...args) { super(...args); window.__demoAudio.context = this; }
-    createOscillator() { const node = super.createOscillator(); window.__demoAudio.oscillators.push(node); return node; }
     createAnalyser() { const node = super.createAnalyser(); window.__demoAudio.analysers.push(node); return node; }
   };
 });
@@ -36,12 +38,12 @@ async function reset() { await page.locator('#reset').click(); await page.waitFo
 async function audioSample(label) {
   await page.waitForFunction(() => {
     const a = window.__demoAudio, r = Number(document.querySelector('#rpm').textContent.replace(/\D/g, ''));
-    return a.context?.state === 'running' && r > 600 && Math.abs(a.oscillators[0].frequency.value - r / 30) / (r / 30) < .12;
+    return a.context?.state === 'running' && r > 600 && Math.abs((a.metrics?.firingFrequency??0) - r / 30) / (r / 30) < .12;
   });
   const sample = await page.evaluate(label => {
     const a = window.__demoAudio, samples = new Float32Array(256); a.analysers[0].getFloatTimeDomainData(samples);
     const r = Number(document.querySelector('#rpm').textContent.replace(/\D/g, ''));
-    return { label, rpm: r, frequencyHz: a.oscillators[0].frequency.value, expectedHz: r / 30, peak: Math.max(...samples.map(Math.abs)), context: a.context.state };
+    return { label, rpm: r, frequencyHz: (a.metrics?.firingFrequency??0), expectedHz: r / 30, peak: Math.max(...samples.map(Math.abs)), context: a.context.state };
   }, label);
   assert.ok(sample.peak > 0.00001, `sinal ausente: ${JSON.stringify(sample)}`);
   assert.ok(Math.abs(sample.frequencyHz - sample.expectedHz) / sample.expectedHz < .12);

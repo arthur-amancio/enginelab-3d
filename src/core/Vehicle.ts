@@ -2,15 +2,16 @@
 // Mantém curva de torque, VE, pulsos, arrasto e acoplamento; corrige bloqueio da embreagem e frenagem em repouso.
 import { Engine } from './Engine';
 import { Drivetrain } from './Drivetrain';
-import type { EngineConfig } from './types';
+import type { EngineConfig, SimulationState } from './types';
 export class Vehicle {
   readonly engine: Engine;
   readonly drivetrain: Drivetrain;
   private cutTimer = 0;
   readonly mass = 1250;
   readonly wheelRadius = 0.33;
-  constructor(readonly config: EngineConfig) {
+  constructor(readonly config: EngineConfig, sharedState?: SimulationState) {
     this.engine = new Engine(config);
+    if (sharedState) this.engine.setState(sharedState);
     this.engine.getState().gear = 0;
     this.drivetrain = new Drivetrain(config.drivetrain, this.engine.getState());
   }
@@ -51,14 +52,16 @@ export class Vehicle {
     let coupling = 0;
     if (ratio > 0 && engagement > 0 && !cranking) {
       const diff = s.rpm - s.wheelRPM * ratio;
-      const capacity = 210 * engagement * engagement;
+      const capacity = (c.clutchCapacity ?? 210) * engagement * engagement;
       coupling = Math.max(-capacity, Math.min(capacity, diff * 0.16 * engagement));
     }
     if (!cranking) {
       let torque = this.engine.calculateNetTorque(s.throttle, cut);
       if (s.isRunning) {
         // Governador de marcha lenta limitado: sustenta neutro, mas permite o motor apagar sob carga.
-        torque += Math.max(0, Math.min(90 * (ratio > 0 ? 1 - engagement * 0.8 : 1), (c.idleRPM - s.rpm) * 0.6));
+        // Compensa o freio-motor na lenta: os perfis grandes não ficam abaixo do alvo em neutro.
+        const idleFeedForward = throttle < .01 ? -this.engine.getEngineBraking(s.rpm) : 0;
+        torque += Math.max(0, Math.min(110 * (ratio > 0 ? 1 - engagement * 0.84 : 1), (c.idleRPM - s.rpm) * 0.6 + idleFeedForward));
         if (cut) torque -= 40;
       } else torque = -Math.min(45, 5 + s.rpm * 0.08);
       s.rpm = Math.max(0, Math.min(c.redline + 200, s.rpm + (torque - coupling) / c.flywheelInertia * dt * 30 / Math.PI));

@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import raw from './data.json';
+import { SchematicEngine } from './SchematicEngine';
+import type { EngineProfile } from '../profiles';
 import pt from './pt.json';
 import { createKinematics } from './kinematics.js';
 
@@ -30,6 +32,7 @@ export class AtlasRenderer {
   private offset = new THREE.Vector3();
   private observer: ResizeObserver;
   loaded = false;
+  schematic: SchematicEngine | null = null;
   constructor(private host: HTMLElement, onPick: (group: string) => void) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -54,6 +57,7 @@ export class AtlasRenderer {
       const rect = this.renderer.domElement.getBoundingClientRect();
       const mouse = new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1);
       const ray = new THREE.Raycaster(); ray.setFromCamera(mouse, this.camera);
+      if (this.schematic) { const part=this.schematic.pick(ray); if(part) onPick(part); return; }
       const meshes = this.records.filter(r => r.mesh.visible && r.material.opacity > 0.15).map(r => r.mesh);
       const hit = ray.intersectObjects(meshes, false)[0];
       if (hit) { const r = this.records.find(r => r.mesh === hit.object); if (r) onPick(r.data.group); }
@@ -86,8 +90,14 @@ export class AtlasRenderer {
     }
     this.loaded = true; this.resize(); this.home(0);
   }
-  select(group: string) { this.selected = group; }
-  filter(region: string) { this.region = region; }
+  setProfile(profile: EngineProfile) {
+    this.schematic?.dispose(); this.schematic=null;
+    if(profile.detail==='schematic'){this.schematic=new SchematicEngine(profile);this.scene.add(this.schematic.root);}
+    this.renderer.domElement.setAttribute('aria-label',this.schematic?`Esquema didático ${profile.cylinders===12?'V12 de 60 graus':'V8 cross-plane de 90 graus'}, ${this.schematic.cylinders.length} cilindros, duas bancadas. Arraste para girar.`:'Modelo detalhado original Engine Atlas, quatro cilindros, 211 peças. Arraste para girar.');
+    if(this.root)this.root.visible=!this.schematic;this.gas.forEach(g=>g.visible=false);this.lastExplode=-1;this.explodeNow=0;this.selected='';this.region='all';this.home(0);
+  }
+  select(group: string) { this.selected = group; this.schematic?.select(group); }
+  filter(region: string) { this.region = region; this.schematic?.filter(region); }
   home(explode: number) {
     const box = new THREE.Box3();
     for (const r of this.records) {
@@ -97,6 +107,7 @@ export class AtlasRenderer {
       for (const m of r.moves) { const a = clamp((clamp(explode - (m.s - 1)) - m.d) / 0.68); offset.addScaledVector(m.v, a * a * (3 - 2 * a)); }
       box.union(partBox.translate(offset));
     }
+    if(this.schematic) box.copy(this.schematic.bounds(explode));
     if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, .16, 0), new THREE.Vector3(.7, .7, .7));
     const center = box.getCenter(new THREE.Vector3());
     const dir = new THREE.Vector3(-.92, .62, 1.13).normalize();
@@ -121,6 +132,7 @@ export class AtlasRenderer {
   update(dt: number, angle: number, explode: number, xray: boolean, showCycle: boolean) {
     if (this.lastExplode !== explode) { this.home(explode); this.lastExplode = explode; }
     this.explodeNow += (explode - this.explodeNow) * Math.min(1, dt * 7);
+    if(this.schematic){this.schematic.update(angle,this.explodeNow,xray,showCycle);this.controls.update();this.renderer.render(this.scene,this.camera);return;}
     for (const r of this.records) {
       this.offset.set(0, 0, 0);
       for (const m of r.moves) { const a = clamp((clamp(this.explodeNow - (m.s - 1)) - m.d) / 0.68); this.offset.addScaledVector(m.v, a * a * (3 - 2 * a)); }

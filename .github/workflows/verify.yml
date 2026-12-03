@@ -1,4 +1,4 @@
-name: Validar EngineLab 3D
+name: Validar expansão I4 V12 V8
 on: [push, pull_request]
 env:
   TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -27,16 +27,18 @@ jobs:
           npm run test:browser
           PORT=4173 npm start > /tmp/enginelab-static.log 2>&1 &
           BASE_URL=http://localhost:4173 PRODUCTION=1 npm run test:browser
+          BASE_URL=http://localhost:4173 npm run test:profiles
+      - run: npm run audio:samples
       - name: Montar pacote para apresentação offline
         run: |
           mkdir -p offline/scripts
-          cp -r dist licenses docs offline/
+          cp -r dist licenses docs audio-demonstracao offline/
           cp scripts/serve.mjs offline/scripts/
           cp Iniciar-EngineLab.bat README.md LICENSE offline/
           echo "$TESTED_COMMIT" > offline/COMMIT.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: EngineLab-3D-offline
+          name: EngineLab-3D-expansao-offline
           path: offline/
       - uses: actions/upload-artifact@v4
         if: always()
@@ -45,10 +47,10 @@ jobs:
           path: test-results/
 
   windows-offline:
-    name: Windows 22 — ZIP offline e projetor
+    name: Windows 22 — expansão I4 V12 V8
     needs: mvp
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,7 +65,7 @@ jobs:
       # download-artifact extrai o ZIP efetivamente publicado pela etapa Linux.
       - uses: actions/download-artifact@v4
         with:
-          name: EngineLab-3D-offline
+          name: EngineLab-3D-expansao-offline
           path: ${{ runner.temp }}/EngineLab Demo com espacos
       - name: Iniciador BAT real, sem pacotes no runtime
         shell: pwsh
@@ -73,5 +75,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: validacao-windows-offline
+          name: validacao-windows-expansao
           path: test-results/windows-offline/

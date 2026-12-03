@@ -1,4 +1,6 @@
-# EngineLab 3D
+# EngineLab 3D — expansão I4 / V12 / V8
+
+**Branch de expansão separada, para revisão em rascunho.** O pacote estável `fc8a22f` e a PR #1 permanecem como plano B. [Perfis, áudio, limitações e demo I4 × V12](docs/PERFIS-E-AUDIO.md).
 
 Laboratório de motores para a feira de ciências de **04/12/2026**. Aplicação estática em português brasileiro, com TypeScript, JavaScript, Vite, Three.js e Web Audio API. Sem serviços remotos em tempo de execução, contas ou banco de dados.
 
@@ -13,7 +15,7 @@ Pré-requisitos: **Node.js 22 LTS ou superior**, Chrome/Edge atualizado e aceler
 No PowerShell ou Prompt de Comando:
 
 ```powershell
-git clone --branch feat/mvp-enginelab https://github.com/arthur-amancio/enginelab-3d.git
+git clone --branch feat/engine-profiles-expansion https://github.com/arthur-amancio/enginelab-3d.git
 cd enginelab-3d
 npm ci
 npm run build
@@ -43,7 +45,7 @@ Abra `http://localhost:3001`. `Remove-Item Env:PORT` restaura o padrão para pr�
 4. Teste som, ignição, partida, primeira marcha, freio, câmera lenta e desmontagem. O som só começa após uma interação na página.
 5. Desative a suspensão automática do computador durante a demonstração e confira o volume das caixas de som.
 
-A CI também produz um artefato `EngineLab-3D-offline` com esses arquivos, documentação e `COMMIT.txt`. A etapa Windows extrai esse mesmo ZIP em uma pasta com espaços e executa o iniciador real. Extraia o artefato antes de usar. **Node.js não acompanha o pacote**. `node_modules` não é necessário para executar o pacote pronto.
+A CI também produz um artefato `EngineLab-3D-expansao-offline` com esses arquivos, documentação e `COMMIT.txt`. A etapa Windows extrai esse mesmo ZIP em uma pasta com espaços e executa o iniciador real. Extraia o artefato antes de usar. **Node.js não acompanha o pacote**. `node_modules` não é necessário para executar o pacote pronto.
 
 ## Controles
 
@@ -69,7 +71,9 @@ Para arrancar: `R`, segure `E` até pegar, pressione `C`, pressione `↑`, acele
 - **Ciclo em câmera lenta:** relógio visual independente de 35/70/140 graus por segundo, pausa e controle do ângulo de 0–720°. Funciona com o motor desligado. As cores mostram admissão, compressão, combustão e escape nos quatro cilindros. A física e o som continuam em velocidade normal e a telemetria permanece visível. Ao voltar à simulação, o modelo retoma a fase física.
 - **Explorar peças:** seleção por clique ou lista pesquisável; filtros por sistema; nome, função, localização e falhas em português. 211 peças visuais, 61 tipos/unidades educacionais organizados em 58 grupos. Desmontagem contínua em três estágios, preservando os deslocamentos do Atlas. A desmontagem é uma visualização e não desmonta fisicamente a transmissão.
 
-Motor único: genérico 2.0 L, quatro cilindros em linha, DOHC 16V, diâmetro/curso 86 × 86 mm, ordem 1–3–4–2, marcha lenta 850 RPM, limitador 6.500 RPM. A curva de torque é ilustrativa e compatível com um motor aspirado genérico.
+O **I4 Atlas é o padrão**, com modelo detalhado e desmontagem originais. O seletor acrescenta **V12 6.0 de 60°**, destaque com duas bancadas de seis, e **V8 5.0 cross-plane de 90°**, ambos esquemas didáticos próprios com cilindros/pistões correspondentes. Só troque parado, em neutro, RPM zero e ignição desligada. As cores A/B identificam bancadas. Veja as curvas, fases, modelos e limites em [PERFIS-E-AUDIO.md](docs/PERFIS-E-AUDIO.md).
+
+O motor I4 é genérico 2.0 L, quatro cilindros em linha, DOHC 16V, diâmetro/curso 86 × 86 mm, ordem 1–3–4–2, marcha lenta 850 RPM, limitador 6.500 RPM. A curva de torque é ilustrativa e compatível com um motor aspirado genérico.
 
 ## Verificação
 
@@ -114,7 +118,7 @@ Os testes de física/cinemática verificam partida, intertravamentos, marcha len
 | Engine Atlas | `machine.js` | Cinemática de pistões, bielas, virabrequim, comandos, válvulas e molas extraída/adaptada em `src/atlas/kinematics.js`; desmontagem em `AtlasRenderer.ts` |
 | Engine Sound Simulator | `core/Engine.ts`, `core/types.ts` | Curva de torque, eficiência volumétrica, pulsos, freio-motor, partida e contratos |
 | Engine Sound Simulator | `core/Vehicle.ts`, `core/Drivetrain.ts` | Adaptados para estado compartilhado, embreagem manual, governador limitado, intertravamentos e repouso estável |
-| Engine Sound Simulator | `audio/SynthEngine.ts` | Sintetizador original; `LabAudio.ts` controla volume, partida e saída com compressor |
+| Engine Sound Simulator | `core/Engine.ts` e conceitos de síntese | Física e pipeline de carga/ruído/filtragem reaproveitados com crédito; `PulseDSP.js` e AudioWorklet substituem o sintetizador antigo por pulsos por cilindro |
 
 O estado retornado por `Vehicle.getState()` é a **única fonte de estado físico**. `Engine` e `Drivetrain` compartilham a mesma referência; áudio, telemetria e renderizador leem esse estado. O estado de apresentação guarda somente modo, câmera/desmontagem e relógio didático. Não há duas simulações concorrentes. A física usa subpassos de até 1/240 s e limita intervalos de quadro.
 
@@ -131,10 +135,10 @@ Os créditos também estão acessíveis na própria aplicação, no rodapé.
 
 ## Limitações do MVP
 
-- Física educacional aproximada: sem termodinâmica, temperatura, desgaste, pneus detalhados, ré, inclinação de pista ou diagnóstico. Apenas o motor I4 e seis marchas à frente.
-- Som sintetizado em osciladores/ruído, não uma gravação calibrada. O som do motor de partida é uma aproximação. A fase das peças é física, mas os osciladores do áudio acompanham RPM/carga sem travamento amostra a amostra ao virabrequim.
+- Física educacional aproximada: sem termodinâmica, temperatura, desgaste, pneus detalhados, ré, inclinação de pista ou diagnóstico. Três perfis genéricos e seis marchas à frente; o V12/V8 são esquemas simplificados, não modelos comerciais detalhados.
+- Som sintetizado localmente por pulsos em AudioWorklet, não gravação calibrada. A fase de combustão é guiada pela simulação com extrapolação e correção suave entre quadros; não é sincronismo de laboratório amostra a amostra. Nove WAVs gerados pelo mesmo DSP acompanham o ZIP para escuta; não houve escuta humana pelo agente.
 - A corrente de distribuição conserva a malha original estática; não há simulação de seus elos. Os comandos/engrenagens e as demais peças móveis com metadados cinemáticos são animados.
 - A desmontagem em funcionamento é ilustrativa. As colunas de gás aparecem com o motor montado; a câmera lenta não representa o RPM mostrado na telemetria.
-- Os modos de quiz, voz, múltiplos motores, amostras de áudio e persistência do Atlas/Simulator foram deixados fora do MVP.
-- Exige WebGL/WebAssembly e Web Audio. Celulares com GPU fraca podem reduzir a fluidez. Use Chrome/Edge recente com aceleração gráfica.
-- Windows: a CI `windows-offline` valida Node.js 22 e o ZIP em pasta com espaços, separado das dependências de teste. Os relatórios e capturas são publicados em `validacao-windows-offline`. Isso não constitui teste de escuta nem teste do projetor/notebook físico da feira; faça essa conferência antes de 04/12/2026.
+- Quiz, voz, presets comerciais e persistência do Atlas/Simulator continuam fora do escopo. Esta expansão acrescenta somente os três perfis genéricos e as amostras sintetizadas documentadas.
+- Exige WebGL/WebAssembly e Web Audio com AudioWorklet (Chrome/Edge recente em localhost). Celulares com GPU fraca podem reduzir a fluidez. Use Chrome/Edge recente com aceleração gráfica.
+- Windows: a CI `windows-offline` valida Node.js 22 e o ZIP em pasta com espaços, separado das dependências de teste. Os relatórios e capturas são publicados em `validacao-windows-expansao`. Isso não constitui teste de escuta nem teste do projetor/notebook físico da feira; faça essa conferência antes de 04/12/2026.
