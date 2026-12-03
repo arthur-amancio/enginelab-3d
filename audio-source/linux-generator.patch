@@ -1,0 +1,322 @@
+diff --git a/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/ir_value_constant.h b/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/ir_value_constant.h
+index 82ebbef..08b885d 100644
+--- a/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/ir_value_constant.h
++++ b/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/ir_value_constant.h
+@@ -47,8 +47,7 @@ namespace piranha {
+         template <typename _T>
+         const _T validateData(const _T &data, bool recordErrors = false) { return data; }
+ 
+-        template <>
+-        const piranha::native_string validateData<piranha::native_string>(const piranha::native_string &data, bool recordErrors) {
++        const piranha::native_string validateData(const piranha::native_string &data, bool recordErrors) {
+             piranha::native_string res;
+             piranha::native_string::const_iterator it = data.begin();
+             while (it != data.end()) {
+diff --git a/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/language_rules.h b/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/language_rules.h
+index 9437964..26eff63 100644
+--- a/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/language_rules.h
++++ b/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/language_rules.h
+@@ -1,3 +1,4 @@
++#include <type_traits>
+ #ifndef PIRANHA_LANGUAGE_RULES_H
+ #define PIRANHA_LANGUAGE_RULES_H
+ 
+@@ -125,11 +126,13 @@ namespace piranha {
+         const ChannelType *resolveChannelType(const std::string &builtinName) const;
+ 
+         template <typename NativeType>
+-        std::string getLiteralBuiltinName() const { return ""; }
+-        template<> std::string getLiteralBuiltinName<piranha::native_bool>() const { return *m_literalRules.lookup(LiteralType::Boolean); }
+-        template<> std::string getLiteralBuiltinName<piranha::native_string>() const  { return *m_literalRules.lookup(LiteralType::String); }
+-        template<> std::string getLiteralBuiltinName<piranha::native_int>() const  { return *m_literalRules.lookup(LiteralType::Integer); }
+-        template<> std::string getLiteralBuiltinName<piranha::native_float>() const { return *m_literalRules.lookup(LiteralType::Float); }
++        std::string getLiteralBuiltinName() const {
++            if constexpr (std::is_same_v<NativeType, piranha::native_bool>) return *m_literalRules.lookup(LiteralType::Boolean);
++            else if constexpr (std::is_same_v<NativeType, piranha::native_string>) return *m_literalRules.lookup(LiteralType::String);
++            else if constexpr (std::is_same_v<NativeType, piranha::native_int>) return *m_literalRules.lookup(LiteralType::Integer);
++            else if constexpr (std::is_same_v<NativeType, piranha::native_float>) return *m_literalRules.lookup(LiteralType::Float);
++            else return "";
++        }
+ 
+         bool checkConversion(const ChannelType *input, const ChannelType *output) const;
+         Node *generateConversion(const ChannelType *input, const ChannelType *output);
+diff --git a/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/memory_management.h b/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/memory_management.h
+index 7550061..69c5924 100644
+--- a/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/memory_management.h
++++ b/ThirdParty/engine-sim-runtime/dependencies/submodules/piranha/include/memory_management.h
+@@ -5,13 +5,13 @@
+ 
+ namespace piranha {
+ 
+-    typedef unsigned __int64 mem_size;
++    typedef unsigned long long mem_size;
+ 
+     constexpr mem_size KB = 1000;
+     constexpr mem_size MB = 1000 * KB;
+     constexpr mem_size GB = 1000 * MB;
+ 
+-#define CHECK_ALIGNMENT(pointer, required) assert((((unsigned __int64)((char *)(pointer))) % (required)) == 0)
++#define CHECK_ALIGNMENT(pointer, required) assert((((unsigned long long)((char *)(pointer))) % (required)) == 0)
+ 
+ } /* namespace piranha */
+ 
+diff --git a/ThirdParty/engine-sim-runtime/include/constants.h b/ThirdParty/engine-sim-runtime/include/constants.h
+index 8b39b44..0c81b9f 100644
+--- a/ThirdParty/engine-sim-runtime/include/constants.h
++++ b/ThirdParty/engine-sim-runtime/include/constants.h
+@@ -3,10 +3,10 @@
+ 
+ namespace constants {
+ 
+-    extern constexpr double pi = 3.14159265359;
+-    extern constexpr double R = 8.31446261815324;
+-    extern constexpr double root_2 = 1.41421356237309504880168872420969807856967187537694807317667973799;
+-    extern constexpr double e = 2.71828182845904523536028747135266249775724709369995;
++    inline constexpr double pi = 3.14159265359;
++    inline constexpr double R = 8.31446261815324;
++    inline constexpr double root_2 = 1.41421356237309504880168872420969807856967187537694807317667973799;
++    inline constexpr double e = 2.71828182845904523536028747135266249775724709369995;
+ 
+ } /* namespace Constants */
+ 
+diff --git a/ThirdParty/engine-sim-runtime/include/gas_system.h b/ThirdParty/engine-sim-runtime/include/gas_system.h
+index 29f674d..8b9398f 100644
+--- a/ThirdParty/engine-sim-runtime/include/gas_system.h
++++ b/ThirdParty/engine-sim-runtime/include/gas_system.h
+@@ -10,9 +10,10 @@
+ class GasSystem {
+     public:
+         struct Mix {
+-            double p_fuel = 0.0;
+-            double p_inert = 1.0;
+-            double p_o2 = 0.0;
++            double p_fuel;
++            double p_inert;
++            double p_o2;
++            Mix(double fuel=0.0, double inert=1.0, double o2=0.0) : p_fuel(fuel), p_inert(inert), p_o2(o2) {}
+         };
+ 
+         struct State {
+diff --git a/ThirdParty/engine-sim-runtime/include/units.h b/ThirdParty/engine-sim-runtime/include/units.h
+index 291e3ca..6b35182 100644
+--- a/ThirdParty/engine-sim-runtime/include/units.h
++++ b/ThirdParty/engine-sim-runtime/include/units.h
+@@ -5,93 +5,93 @@
+ 
+ namespace units {
+     // Force
+-    extern constexpr double N = 1.0;
++    inline constexpr double N = 1.0;
+ 
+-    extern constexpr double lbf = N * 4.44822;
++    inline constexpr double lbf = N * 4.44822;
+ 
+     // Mass
+-    extern constexpr double kg = 1.0;
+-    extern constexpr double g = kg / 1000.0;
++    inline constexpr double kg = 1.0;
++    inline constexpr double g = kg / 1000.0;
+ 
+-    extern constexpr double lb = 0.45359237 * kg;
++    inline constexpr double lb = 0.45359237 * kg;
+ 
+     // Distance
+-    extern constexpr double m = 1.0;
+-    extern constexpr double cm = m / 100.0;
+-    extern constexpr double mm = m / 1000.0;
+-    extern constexpr double km = m * 1000.0;
++    inline constexpr double m = 1.0;
++    inline constexpr double cm = m / 100.0;
++    inline constexpr double mm = m / 1000.0;
++    inline constexpr double km = m * 1000.0;
+ 
+-    extern constexpr double inch = cm * 2.54;
+-    extern constexpr double foot = inch * 12.0;
+-    extern constexpr double thou = inch / 1000.0;
+-    extern constexpr double mile = m * 1609.344;
++    inline constexpr double inch = cm * 2.54;
++    inline constexpr double foot = inch * 12.0;
++    inline constexpr double thou = inch / 1000.0;
++    inline constexpr double mile = m * 1609.344;
+ 
+     // Time
+-    extern constexpr double sec = 1.0;
+-    extern constexpr double minute = 60 * sec;
+-    extern constexpr double hour = 60 * minute;
++    inline constexpr double sec = 1.0;
++    inline constexpr double minute = 60 * sec;
++    inline constexpr double hour = 60 * minute;
+ 
+     // Torque
+-    extern constexpr double Nm = N * m;
+-    extern constexpr double ft_lb = foot * lbf;
++    inline constexpr double Nm = N * m;
++    inline constexpr double ft_lb = foot * lbf;
+ 
+     // Power
+-    extern constexpr double W = Nm / sec;
+-    extern constexpr double kW = W * 1000.0;
+-    extern constexpr double hp = 745.699872 * W;
++    inline constexpr double W = Nm / sec;
++    inline constexpr double kW = W * 1000.0;
++    inline constexpr double hp = 745.699872 * W;
+ 
+     // Volume
+-    extern constexpr double m3 = 1.0;
+-    extern constexpr double cc = cm * cm * cm;
+-    extern constexpr double mL = cc;
+-    extern constexpr double L = mL * 1000.0;
+-    extern constexpr double cubic_feet = foot * foot * foot;
+-    extern constexpr double cubic_inches = inch * inch * inch;
+-    extern constexpr double gal = 3.785411784 * L;
++    inline constexpr double m3 = 1.0;
++    inline constexpr double cc = cm * cm * cm;
++    inline constexpr double mL = cc;
++    inline constexpr double L = mL * 1000.0;
++    inline constexpr double cubic_feet = foot * foot * foot;
++    inline constexpr double cubic_inches = inch * inch * inch;
++    inline constexpr double gal = 3.785411784 * L;
+ 
+     // Molecular
+-    extern constexpr double mol = 1.0;
+-    extern constexpr double kmol = mol / 1000.0;
+-    extern constexpr double mmol = mol / 1000000.0;
+-    extern constexpr double lbmol = mol * 453.59237;
++    inline constexpr double mol = 1.0;
++    inline constexpr double kmol = mol / 1000.0;
++    inline constexpr double mmol = mol / 1000000.0;
++    inline constexpr double lbmol = mol * 453.59237;
+ 
+     // Flow-rate (moles)
+-    extern constexpr double mol_per_sec = mol / sec;
+-    extern constexpr double scfm = 0.002641 * lbmol / minute;
++    inline constexpr double mol_per_sec = mol / sec;
++    inline constexpr double scfm = 0.002641 * lbmol / minute;
+ 
+     // Area
+-    extern constexpr double m2 = 1.0;
+-    extern constexpr double cm2 = cm * cm;
++    inline constexpr double m2 = 1.0;
++    inline constexpr double cm2 = cm * cm;
+ 
+     // Pressure
+-    extern constexpr double Pa = 1.0;
+-    extern constexpr double kPa = Pa * 1000.0;
+-    extern constexpr double MPa = Pa * 1000000.0;
+-    extern constexpr double atm = 101.325 * kPa;
++    inline constexpr double Pa = 1.0;
++    inline constexpr double kPa = Pa * 1000.0;
++    inline constexpr double MPa = Pa * 1000000.0;
++    inline constexpr double atm = 101.325 * kPa;
+ 
+-    extern constexpr double mbar = Pa * 100.0;
+-    extern constexpr double bar = mbar * 1000.0;
++    inline constexpr double mbar = Pa * 100.0;
++    inline constexpr double bar = mbar * 1000.0;
+ 
+-    extern constexpr double psi = lbf / (inch * inch);
+-    extern constexpr double psig = psi;
+-    extern constexpr double inHg = Pa * 3386.3886666666713;
+-    extern constexpr double inH2O = inHg * 0.0734824;
++    inline constexpr double psi = lbf / (inch * inch);
++    inline constexpr double psig = psi;
++    inline constexpr double inHg = Pa * 3386.3886666666713;
++    inline constexpr double inH2O = inHg * 0.0734824;
+ 
+     // Temperature
+-    extern constexpr double K = 1.0;
+-    extern constexpr double K0 = 273.15;
+-    extern constexpr double C = K;
+-    extern constexpr double F = (5.0 / 9.0) * K;
+-    extern constexpr double F0 = -459.67;
++    inline constexpr double K = 1.0;
++    inline constexpr double K0 = 273.15;
++    inline constexpr double C = K;
++    inline constexpr double F = (5.0 / 9.0) * K;
++    inline constexpr double F0 = -459.67;
+ 
+     // Energy
+-    extern constexpr double J = 1.0;
+-    extern constexpr double kJ = J * 1000;
+-    extern constexpr double MJ = J * 1000000;
++    inline constexpr double J = 1.0;
++    inline constexpr double kJ = J * 1000;
++    inline constexpr double MJ = J * 1000000;
+ 
+     // Angles
+-    extern constexpr double rad = 1.0;
+-    extern constexpr double deg = rad * (constants::pi / 180);
++    inline constexpr double rad = 1.0;
++    inline constexpr double deg = rad * (constants::pi / 180);
+ 
+     // Conversions
+     inline constexpr double distance(double v, double unit) {
+diff --git a/ThirdParty/engine-sim-runtime/scripting/include/channel_types.h b/ThirdParty/engine-sim-runtime/scripting/include/channel_types.h
+index 950dcd3..07ecaf7 100644
+--- a/ThirdParty/engine-sim-runtime/scripting/include/channel_types.h
++++ b/ThirdParty/engine-sim-runtime/scripting/include/channel_types.h
+@@ -29,13 +29,13 @@ namespace es_script {
+ 
+     template <typename Type>
+     extern inline const piranha::ChannelType *LookupChannelType() {
+-        static_assert(false, "Invalid type lookup");
++        static_assert(sizeof(Type)==0, "Invalid type lookup");
+         return nullptr;
+     }
+ 
+ #define ASSIGN_CHANNEL_TYPE(type, channel) \
+     class type; \
+-    template <> extern inline const piranha::ChannelType *LookupChannelType<type>() { \
++    template <> inline const piranha::ChannelType *LookupChannelType<type>() { \
+         return &ObjectChannel::channel; \
+     }
+ 
+diff --git a/ThirdParty/engine-sim-runtime/scripting/include/object_reference_node.h b/ThirdParty/engine-sim-runtime/scripting/include/object_reference_node.h
+index 800d912..a0067ca 100644
+--- a/ThirdParty/engine-sim-runtime/scripting/include/object_reference_node.h
++++ b/ThirdParty/engine-sim-runtime/scripting/include/object_reference_node.h
+@@ -18,9 +18,9 @@ namespace es_script {
+             /* void */
+         }
+ 
+-        template <typename Type>
++        template <typename OtherType>
+         void overrideType() {
+-            m_output.overrideType(LookupChannelType<Type>());
++            m_output.overrideType(LookupChannelType<OtherType>());
+         }
+ 
+     protected:
+diff --git a/ThirdParty/engine-sim-runtime/src/connecting_rod.cpp b/ThirdParty/engine-sim-runtime/src/connecting_rod.cpp
+index 7474bcd..2a8102c 100644
+--- a/ThirdParty/engine-sim-runtime/src/connecting_rod.cpp
++++ b/ThirdParty/engine-sim-runtime/src/connecting_rod.cpp
+@@ -1,4 +1,4 @@
+-#include "..\include\connecting_rod.h"
++#include "../include/connecting_rod.h"
+ #include "../include/connecting_rod.h"
+ 
+ #include <cmath>
+diff --git a/ThirdParty/engine-sim-runtime/src/engine.cpp b/ThirdParty/engine-sim-runtime/src/engine.cpp
+index 15e326d..f19e3fd 100644
+--- a/ThirdParty/engine-sim-runtime/src/engine.cpp
++++ b/ThirdParty/engine-sim-runtime/src/engine.cpp
+@@ -1,4 +1,4 @@
+-#include "..\include\engine.h"
++#include "../include/engine.h"
+ #include "../include/engine.h"
+ 
+ #include "../include/constants.h"
+diff --git a/ThirdParty/engine-sim-runtime/src/synthesizer.cpp b/ThirdParty/engine-sim-runtime/src/synthesizer.cpp
+index a69dc3e..e6c8438 100644
+--- a/ThirdParty/engine-sim-runtime/src/synthesizer.cpp
++++ b/ThirdParty/engine-sim-runtime/src/synthesizer.cpp
+@@ -303,7 +303,7 @@ int16_t Synthesizer::renderAudio(int inputSample) {
+         float v_in =
+             f_p * dF_F_mix
+             + f * r_mixed * (1 - dF_F_mix);
+-        if (fpclassify(v_in) == FP_SUBNORMAL) {
++        if (std::fpclassify(v_in) == FP_SUBNORMAL) {
+             v_in = 0;
+         }
+ 

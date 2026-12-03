@@ -19,9 +19,9 @@ for(const p of profiles){
     v.drivetrain.setClutch(1);assert.ok(v.drivetrain.shift(1));run(v,.5,.6);for(let i=0;i<480;i++){v.drivetrain.setClutch(1-i/479);v.step(1/240,.6,0);}run(v,3,.7);assert.ok(s.vehicleSpeed>5);v.drivetrain.setClutch(1);assert.ok(v.drivetrain.shift(1));run(v,.5,.2);assert.equal(s.gear,2);run(v,20,0,1);assert.equal(s.vehicleSpeed,0);v.toggleIgnition();run(v,10);assert.equal(s.rpm,0);
   });
 }
-test('V12 60° e V8 cross-plane têm bancadas e moentes coerentes',()=>{
+test('V12 60° tem duas bancadas de seis e seis moentes em três planos',()=>{
   for(const p of profiles.filter(p=>p.layout!=='inline')){
-    const journals=[];for(let i=0;i<p.cylinders;i+=2){const a=cylinderGeometry(p,i,0),b=cylinderGeometry(p,i+1,0);assert.equal(a.bank,1);assert.equal(b.bank,-1);assert.ok(Math.abs(Math.sin(a.journal-b.journal))<1e-9);journals.push(Math.round(((a.journal*180/Math.PI)%360+360)%360));}
+    const journals=[];for(let i=0;i<p.cylinders;i++){if(i>=p.cylinders/2)break;const a=cylinderGeometry(p,i,0),b=cylinderGeometry(p,i+p.cylinders/2,0);assert.equal(a.bank,1);assert.equal(b.bank,-1);assert.ok(Math.abs(Math.sin(a.journal-b.journal))<1e-9);journals.push(Math.round(((a.journal*180/Math.PI)%360+360)%360));}
     assert.equal(new Set(journals).size,p.cylinders===12?3:4);
   }
 });
@@ -35,10 +35,10 @@ function signal(p:typeof profiles[number]){
   const pulses=dsp.pulseCount;s.isRunning=false;s.rpm=0;dsp.setState(s,dsp.time);let tail=0;for(let i=0;i<24000;i++){if(i%400===0)dsp.setState(s,dsp.time);tail=dsp.tick()[0];}
   assert.ok(Math.abs(tail)<1e-7);assert.ok(waveform.every(Number.isFinite));assert.ok(Math.max(...waveform.map(Math.abs))<.91);assert.ok(Math.abs(pulses-1500/120*p.cylinders)<3);return waveform;
 }
-test('áudio distinto por perfil, pulsos corretos e saída limitada sem resíduo',()=>{
+test('comparador legado: pulsos corretos e saída limitada sem resíduo',()=>{
   const signals=profiles.map(signal);for(let i=0;i<signals.length;i++)for(let j=i+1;j<signals.length;j++){const rmsDiff=Math.sqrt(signals[i].reduce((s,x,k)=>s+(x-signals[j][k])**2,0)/signals[i].length);assert.ok(rmsDiff>.035,`${profiles[i].id}/${profiles[j].id}: ${rmsDiff}`);}
 });
-test('trocar perfil e suspender atualizações deixa o áudio silencioso',()=>{const dsp=new PulseDSP(24000);dsp.setProfile(profiles[2]);dsp.setState({rpm:3000,throttle:1,crankAngle:0,isRunning:true,volume:1});for(let i=0;i<5000;i++)dsp.tick();dsp.setProfile(profiles[1]);dsp.setState({rpm:0,throttle:0,crankAngle:0,isRunning:false,isStarterEngaged:false,volume:1},dsp.time);for(let i=0;i<1000;i++){const out=dsp.tick();if(i>300)assert.deepEqual(out,[0,0]);}});
+test('comparador legado: trocar perfil deixa o áudio silencioso',()=>{const dsp=new PulseDSP(24000);dsp.setProfile(profiles[0]);dsp.setState({rpm:3000,throttle:1,crankAngle:0,isRunning:true,volume:1});for(let i=0;i<5000;i++)dsp.tick();dsp.setProfile(profiles[1]);dsp.setState({rpm:0,throttle:0,crankAngle:0,isRunning:false,isStarterEngaged:false,volume:1},dsp.time);for(let i=0;i<1000;i++){const out=dsp.tick();if(i>300)assert.deepEqual(out,[0,0]);}});
 
 test('fase de ignição acompanha a referência física sem deriva a 60 Hz',()=>{
   for(const p of profiles){const dsp=new PulseDSP(24000);dsp.setProfile(p);let phase=0;const rpm=2400;

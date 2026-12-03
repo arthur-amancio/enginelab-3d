@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import raw from './data.json';
-import { SchematicEngine } from './SchematicEngine';
+import { DetailedV12 } from './DetailedV12.js';
 import type { EngineProfile } from '../profiles';
 import pt from './pt.json';
 import { createKinematics } from './kinematics.js';
@@ -32,7 +32,7 @@ export class AtlasRenderer {
   private offset = new THREE.Vector3();
   private observer: ResizeObserver;
   loaded = false;
-  schematic: SchematicEngine | null = null;
+  schematic: DetailedV12 | null = null;
   constructor(private host: HTMLElement, onPick: (group: string) => void) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
@@ -92,8 +92,8 @@ export class AtlasRenderer {
   }
   setProfile(profile: EngineProfile) {
     this.schematic?.dispose(); this.schematic=null;
-    if(profile.detail==='schematic'){this.schematic=new SchematicEngine(profile);this.scene.add(this.schematic.root);}
-    this.renderer.domElement.setAttribute('aria-label',this.schematic?`Esquema didático ${profile.cylinders===12?'V12 de 60 graus':'V8 cross-plane de 90 graus'}, ${this.schematic.cylinders.length} cilindros, duas bancadas. Arraste para girar.`:'Modelo detalhado original Engine Atlas, quatro cilindros, 211 peças. Arraste para girar.');
+    if(profile.detail==='hrl'){this.schematic=new DetailedV12(profile);this.scene.add(this.schematic.root);}
+    this.renderer.domElement.setAttribute('aria-label',this.schematic?`Montagem detalhada ${profile.cylinders===12?'V12 de 60 graus':'V8 cross-plane de 90 graus'}, ${this.schematic.cylinders.length} cilindros, duas bancadas. Arraste para girar.`:'Modelo detalhado original Engine Atlas, quatro cilindros, 211 peças. Arraste para girar.');
     if(this.root)this.root.visible=!this.schematic;this.gas.forEach(g=>g.visible=false);this.lastExplode=-1;this.explodeNow=0;this.selected='';this.region='all';this.home(0);
   }
   select(group: string) { this.selected = group; this.schematic?.select(group); }
@@ -110,7 +110,7 @@ export class AtlasRenderer {
     if(this.schematic) box.copy(this.schematic.bounds(explode));
     if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, .16, 0), new THREE.Vector3(.7, .7, .7));
     const center = box.getCenter(new THREE.Vector3());
-    const dir = new THREE.Vector3(-.92, .62, 1.13).normalize();
+    const dir = (this.schematic?new THREE.Vector3(-.65,.9,1.3):new THREE.Vector3(-.92,.62,1.13)).normalize();
     const right = new THREE.Vector3().crossVectors(dir, this.camera.up).normalize();
     const up = new THREE.Vector3().crossVectors(right, dir).normalize();
     let hx = 0, hy = 0, hz = 0;
@@ -119,7 +119,7 @@ export class AtlasRenderer {
       hx = Math.max(hx, Math.abs(corner.dot(right))); hy = Math.max(hy, Math.abs(corner.dot(up))); hz = Math.max(hz, Math.abs(corner.dot(dir)));
     }
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const distance = (Math.max(hx / (t * this.camera.aspect), hy / t) + hz * .5) * 1.17;
+    const distance = (Math.max(hx / (t * this.camera.aspect), hy / t) + hz * .5) * (this.schematic?1.03:1.17);
     this.controls.target.copy(center); this.camera.position.copy(center).addScaledVector(dir, distance);
     this.controls.maxDistance = Math.max(7, distance * 2); this.camera.far = Math.max(30, distance * 4); this.camera.updateProjectionMatrix();
     this.controls.update();

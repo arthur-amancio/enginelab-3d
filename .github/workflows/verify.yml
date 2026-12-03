@@ -1,7 +1,10 @@
-name: Validar expansão I4 V12 V8
+name: Validar I4 Atlas e V12 detalhado
 on: [push, pull_request]
 env:
   TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+concurrency:
+  group: enginelab-detalhado-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -27,18 +30,19 @@ jobs:
           npm run test:browser
           PORT=4173 npm start > /tmp/enginelab-static.log 2>&1 &
           BASE_URL=http://localhost:4173 PRODUCTION=1 npm run test:browser
+          BASE_URL=http://localhost:4173 node tests/demo.mjs
           BASE_URL=http://localhost:4173 npm run test:profiles
       - run: npm run audio:samples
       - name: Montar pacote para apresentação offline
         run: |
           mkdir -p offline/scripts
-          cp -r dist licenses docs audio-demonstracao offline/
+          cp -r dist licenses docs audio-source audio-demonstracao offline/
           cp scripts/serve.mjs offline/scripts/
           cp Iniciar-EngineLab.bat README.md LICENSE offline/
           echo "$TESTED_COMMIT" > offline/COMMIT.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: EngineLab-3D-expansao-offline
+          name: EngineLab-3D-detalhado-offline
           path: offline/
       - uses: actions/upload-artifact@v4
         if: always()
@@ -47,10 +51,10 @@ jobs:
           path: test-results/
 
   windows-offline:
-    name: Windows 22 — expansão I4 V12 V8
+    name: Windows 22 — modelos detalhados e bancos offline
     needs: mvp
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,7 +69,7 @@ jobs:
       # download-artifact extrai o ZIP efetivamente publicado pela etapa Linux.
       - uses: actions/download-artifact@v4
         with:
-          name: EngineLab-3D-expansao-offline
+          name: EngineLab-3D-detalhado-offline
           path: ${{ runner.temp }}/EngineLab Demo com espacos
       - name: Iniciador BAT real, sem pacotes no runtime
         shell: pwsh
@@ -75,5 +79,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: validacao-windows-expansao
+          name: validacao-windows-detalhado
           path: test-results/windows-offline/

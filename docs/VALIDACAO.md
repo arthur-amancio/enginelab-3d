@@ -1,54 +1,34 @@
-# Registro de validação do MVP
+# Validação desta revisão detalhada
 
-Validação inicial em 02/12/2026, no ambiente Cloud Linux, com Node.js 24 e Chromium instalado no sistema. Na validação inicial, os comandos Windows não haviam sido executados. Em 03/12 foi acrescentada a validação específica descrita abaixo. O computador da feira ainda deve passar pela conferência local descrita no README.
+A base foi conferida antes de editar: `1123f20900d67a957a6f7b654427fbea77739aab`, PR #2. Nova branch `feat/detailed-engines-audio`, destinada a PR separada em rascunho contra `feat/engine-profiles-expansion`. Main, PR #1, PR #2 e artefatos antigos não foram alterados. Sem merge/deploy/force push.
 
-## Verificações automatizadas
+## Testes e evidências
 
-- `npm test`: nove testes de física, intertravamentos, transmissão, freio, reinício e cinemática. Inclui confirmação criptográfica de que o GLB corresponde byte a byte ao commit-base do Atlas.
-- `npm run build`: TypeScript em modo estrito e build Vite de produção. Three.js e MeshoptDecoder são incluídos localmente; não há importação de CDN. O bundle de aproximadamente 752 kB sem gzip causa um aviso informativo de tamanho do Vite, sem impedir o build.
-- `npm run test:browser`: testes Playwright em Chromium headless com WebGL via SwiftShader. A suíte bloqueia qualquer requisição a outros hosts, verifica respostas HTTP e erros JavaScript e captura telas em 390, 768 e 1440 pixels.
-- `PRODUCTION=1 BASE_URL=http://localhost:4173 npm run test:browser`: a mesma jornada contra `dist` servido pelo servidor estático nativo do Node. A instrumentação de desenvolvimento não existe no bundle de produção. As asserções internas de estado e amplitude de áudio são aplicadas à execução de desenvolvimento; em produção são verificados os controles e indicadores visíveis.
+- `npm test`: **22 testes**. Física de ambos os perfis (partida, lenta, limite, acoplamento, marchas, freio e desligamento), estado compartilhado, trocas seguras, hash do GLB, cinemática Atlas. V12 detalhado: 12 pistões, 48 válvulas, quatro comandos, bielas de comprimento constante, moentes compartilhados, desmontagem e geometria correspondente. Bancos: PCM íntegro, nível limitado, costuras, diferença por carga, componentes espectrais de ignição e pesos normalizados. Regressões do PulseDSP anterior continuam como evidência do comparador, não do áudio atual.
+- `npm run build`: TypeScript estrito e Vite. Aviso de tamanho do bundle é informativo. Bibliotecas, modelo e sons incluídos localmente; sem CDN.
+- `tests/browser.mjs`: dez jornadas em desenvolvimento e dez em produção, preservando o I4, desmontagem, teclado após uso dos controles, física e câmera lenta independente. Três larguras responsivas adicionais.
+- `tests/demo.mjs`: dez verificações da demo em produção, pedais, partida, marchas, foco, silêncio, exploração e projetor.
+- `tests/profiles-browser.mjs`: dez verificações dos dois motores (cinco por motor), seletores, bloqueios, retomada em segunda, desmontagem e os quatro tempos. Capturas dos três modos em **1366×768 e 1920×1080**, com asserções de limites dos elementos e painéis.
 
-## Jornada no navegador
+Rede: as jornadas interceptam todas as requisições e abortam/registam qualquer origem que não seja localhost. As suítes demo/perfis também bloqueiam resolução de nomes externos via flag do Chromium. Não é apenas inspeção dos imports: os fluxos da aplicação são exercitados, incluindo carregamento dos bancos. Links de créditos só abrem mediante ação explícita do usuário; não são dependências de funcionamento.
 
-1. Carregar o GLB comprimido com MeshoptDecoder local e encontrar todas as 211 peças.
-2. Ligar a ignição e manter o motor de partida pelo teclado até entrar em funcionamento.
-3. Confirmar AudioContext ativo e sinal não nulo do sintetizador no modo de desenvolvimento.
-4. Acelerar por ponteiro e liberar o botão fora da sua área, sem manter o pedal preso.
-5. Recusar troca de marcha sem embreagem; engatar primeira com embreagem; arrancar soltando o pedal progressivamente.
-6. Frear até velocidade zero com a embreagem pressionada.
-7. Abrir câmera lenta, pausar e posicionar o virabrequim em 470°. Confirmar que o relógio físico continua mudando enquanto a fase didática permanece parada, e que pistão/virabrequim usam a fase exibida.
-8. Buscar “virabrequim”, selecionar, ler a explicação traduzida e desmontar completamente usando os deslocamentos originais.
-9. Filtrar o sistema de arrefecimento, reiniciar, liberar entradas ao perder foco e abrir guia/créditos.
-10. Percorrer os três modos nas três larguras, sem transbordamento horizontal.
+Áudio: instrumentação nativa de `AudioBufferSourceNode`, `GainNode`, WAV decodificado e `AnalyserNode` somente nos testes. Confere pitch efetivamente aplicado às fontes versus RPM visível em lenta, aceleração e retomada, ganho/amplitude e silêncio ao desligar/trocar. DFT dos WAV verifica energia nos harmônicos esperados de ignição. Isso não é escuta, medição de latência percebida ou garantia de fase exata de cada combustão. Não houve escuta humana pelo agente.
 
-## Correções encontradas durante a integração
+## Windows e o ZIP real
 
-- O GLB original exige MeshoptDecoder: o loader agora recebe o decoder distribuído dentro do pacote Three.js.
-- Removida duplicação da marcha e da embreagem: `Drivetrain` compartilha o estado de `Engine`, e reiniciar não troca sua referência.
-- Substituído o bloqueio artificial de rotação do acoplamento original por torque limitado da embreagem e escorregamento; governador de marcha lenta não impede apagamento sob carga.
-- Corrigido freio em repouso e dissipação da rotação após desligar.
-- Transparência muda com atualização do material, para o raio X funcionar após a cena já ter sido renderizada.
-- Câmera ajusta distância às dimensões do conjunto montado/desmontado e à proporção da tela.
-- Testes aguardam atualização de quadro/estado, em vez de assumir que uma interação já foi processada pela física no instante seguinte.
+O workflow `verify.yml` constrói o pacote **EngineLab-3D-detalhado-offline** a partir do SHA do head, informado em `COMMIT.txt`. O job Windows depende desse artefato, baixa e extrai o ZIP em `$RUNNER_TEMP/EngineLab Demo com espacos`. Usa **Windows real / Node.js 22**, chama o **Iniciar-EngineLab.bat** extraído e acessa localhost. Não executa npm/install na pasta da apresentação: ela não tem `package.json` nem `node_modules`; npm/npx/yarn/pnpm são bloqueados no PATH do processo do BAT. Playwright é instalado separadamente na pasta de ferramentas da CI.
 
-## Limites da evidência
+Roda as jornadas demo e perfis contra essa instância. Confere COMMIT, hash do Atlas, arquivos, ausência de instalação e amostra WAV V12. O resultado aprovado é o job Windows verde para o SHA entregue; não inferir aprovação de uma execução anterior. Evidência no artefato **validacao-windows-detalhado**: `launcher-validation.json`, `report.json`, `profiles/report.json`, logs e capturas. `listeningTest=false` em todos os relatórios.
 
-SwiftShader verifica renderização funcional, mas não mede desempenho da GPU da feira. A suíte verifica que há sinal de áudio e que ele recebe RPM/carga; a qualidade sonora exige escuta humana no sistema de som final. Não foram testados Safari, Firefox, dispositivos móveis físicos nem o iniciador em Windows. O bloqueio de rede externa demonstra independência de serviços remotos durante as jornadas; Node.js e os arquivos já devem estar instalados/copiados no computador de destino.
+## Correções desta revisão
 
+- Capacidade do governador escalada pela cilindrada: com a curva nova, V12 ficava abaixo da lenta de 750 RPM em neutro. Mantém possibilidade de apagar sob carga.
+- Troca de perfil cancela nós/ganhos anteriores com fade e invalida carregamentos assíncronos antigos; nenhuma combustão residual após RPM zero/reset.
+- Mesclas de geometrias só ocorrem entre atributos compatíveis, sem erros de Three.js no console. Articulações e conjuntos permanecem separados.
+- V12 tem numeração correta A1–A6/B1–B6; seis moentes no referencial corrigido para o PMS de cada cilindro. Modelo original I4 e atalhos preservados.
 
-## Validação adicional de 03/12 — Windows e projetor
+## Conferir no notebook da feira
 
-Base conferida antes de editar: PR #1 aberta, branch `feat/mvp-enginelab` limpa e sincronizada em `c6ba3294ab5cbfa10d9edfda30341e7e289c49c1`. Build, modelo, modos e licenças já prontos foram preservados. Não houve refatoração de física nem do sintetizador.
+Escutar WAVs antes/depois e escolher volume/timbre com as caixas reais; conferir latência de aceleração/troca, estalos, saída HDMI e mute da aba. Testar fluidez/GPU, zoom de navegador 100%, overscan/enquadramento do projetor, duas resoluções, alimentação e ensaiar partida/arrancada. SwiftShader/CI não substitui essa conferência física.
 
-Problemas reproduzidos: `R` era ignorado quando o foco permanecia no slider de volume; os pedais estavam fora da área inicial tanto em 1366×768 quanto em 1920×1080. As correções limitam-se ao tratamento de foco/teclas e ao ajuste de altura para projetores. A busca conserva a digitação; Tab, Enter/Espaço em botões e setas de sliders/seletores continuam utilizáveis.
-
-O job **Windows 22 — ZIP offline e projetor**, em `windows-latest`, depende do build Linux e usa Node.js 22. `actions/download-artifact` baixa e extrai o ZIP `EngineLab-3D-offline` em `EngineLab Demo com espacos`, fora da árvore do repositório. `scripts/validate-windows.ps1` confere `COMMIT.txt`, hash do modelo, ausência de `package.json`/`node_modules`, executa o `.bat` real e espera HTTP 200 em localhost. A instalação de Playwright ocorre somente na pasta das ferramentas de teste; o processo iniciado pelo `.bat` recebe comandos npm/npx/yarn/pnpm bloqueados.
-
-`tests/demo.mjs` testa o bundle de produção entregue, sem `window.__lab` nem instrumentação incorporada ao produto. Bloqueia e registra qualquer tentativa de acesso a outra origem. Confere exploração/desmontagem, ignição/partida, aceleração, freio, embreagem, marcha, desligamento, os quatro tempos, atalhos após foco em controles, navegação nativa e todos os controles essenciais nos dois projetores. Verifica também se indicadores cabem dentro de seus painéis, para não aceitar somente ausência de rolagem horizontal.
-
-Áudio: o teste observa AudioContext, sinal de saída real e frequência do primeiro oscilador em marcha lenta, aceleração, retorno à marcha lenta e câmera lenta visual pausada. Para o I4, a frequência esperada de combustão é `RPM / 30` Hz; a comparação admite 12% pela suavização e atualização da telemetria durante transientes. Após desligar, verifica RPM zero e saída abaixo de 0,00001. Isso **não** verifica qualidade sonora por escuta nem sincronismo amostra a amostra com a fase do virabrequim.
-
-A evidência exata de cada execução está no artefato **validacao-windows-offline**: `report.json` (plataforma, Node, commit, verificações, medições de áudio, chamadas externas e erros), `launcher-validation.json`, logs do iniciador e capturas em 1366×768/1920×1080. O resultado só deve ser considerado aprovado quando esse job estiver verde. O ZIP tem `COMMIT.txt`, correspondente ao SHA testado.
-
-Ainda requer conferência física: GPU e fluidez do notebook, áudio HDMI/alto-falantes, volume, ruído/clipping, latência percebida, enquadramento real/zoom do projetor, energia e ensaio de arrancada. Roteiro e plano B em `DEMO-90-SEGUNDOS.md`.
+Backups intactos: PR #1 `fc8a22f` (I4 estável) e PR #2 `1123f20` (perfis esquemáticos anteriores). Roteiro e plano B em `DEMO-90-SEGUNDOS.md`.

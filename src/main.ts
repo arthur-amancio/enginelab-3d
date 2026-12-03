@@ -2,7 +2,7 @@ import './style.css';
 import { Vehicle } from './core/Vehicle';
 import { profiles, strokeOf } from './profiles';
 import { LabSession } from './core/LabSession';
-import { diagramParts } from './atlas/SchematicEngine';
+import { v12Parts as diagramParts } from './atlas/DetailedV12.js';
 import { LabAudio } from './audio/LabAudio';
 import { AtlasRenderer, atlas, names, notes, regions } from './atlas/AtlasRenderer';
 
@@ -11,7 +11,7 @@ const icon = (name: string) => ({ cube: '◇', sound: '≋', rotate: '⟲', expa
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <header class="topbar"><a class="brand" href="./" aria-label="EngineLab 3D início"><span class="brand-mark">E<span>↗</span></span><span>EngineLab <em>3D</em><small>LABORATÓRIO INTERATIVO</small></span></a><div class="header-meta"><span class="status-dot"></span> FEIRA DE CIÊNCIAS <span class="date">04 DEZ 2026</span></div><button id="helpBtn" class="quiet" aria-label="Abrir guia e controles">? <span>Guia rápido</span></button></header>
 <main>
-<section class="intro"><div><div class="eyebrow">ENGENHARIA EM MOVIMENTO <span> / 01</span></div><h1>Por dentro de um motor.</h1><p>Explore cada peça. Entenda cada ciclo. Assuma o controle.</p></div><div class="profile-picker"><label for="engineSelect">MOTOR · TROCA COM IGNIÇÃO DESLIGADA<select id="engineSelect" aria-describedby="profileDescription" disabled><option value="atlas-i4">I4 Atlas 2.0 · modelo detalhado</option><option value="v12-60">★ V12 6.0 · destaque didático</option><option value="crossplane-v8">V8 5.0 cross-plane · esquema didático</option></select></label><span id="profileDescription">Atlas original · 4 cilindros · modelo detalhado</span></div></section>
+<section class="intro"><div><div class="eyebrow">ENGENHARIA EM MOVIMENTO <span> / 01</span></div><h1>Por dentro de um motor.</h1><p>Explore cada peça. Entenda cada ciclo. Assuma o controle.</p></div><div class="profile-picker"><label for="engineSelect">MOTOR · TROCA COM IGNIÇÃO DESLIGADA<select id="engineSelect" aria-describedby="profileDescription" disabled><option value="atlas-i4">I4 Atlas 2.0 · modelo detalhado</option><option value="v12-60">★ V12 6,75 · montagem detalhada</option></select></label><span id="profileDescription">Atlas original · 4 cilindros · modelo detalhado</span></div></section>
 <nav class="tabs" aria-label="Modos do laboratório"><button data-mode="simulate" aria-pressed="true"><span>01</span> Simular</button><button data-mode="education" aria-pressed="false"><span>02</span> Ciclo em câmera lenta</button><button data-mode="explore" aria-pressed="false"><span>03</span> Explorar peças</button><div class="local-badge">◉ EXECUÇÃO LOCAL</div></nav>
 <div class="workspace">
 <section class="viewer-card" aria-label="Visualização do motor">
@@ -29,7 +29,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <div class="audio-control"><button id="audioBtn" class="quiet">≋ Ativar som</button><input id="volume" type="range" min="0" max="100" value="35" aria-label="Volume do motor"></div>
 <div class="info-box"><span>i</span><p id="instruction">Ligue a ignição e segure o motor de partida para começar.</p></div></section>
 <section id="educationPanel" class="panel" hidden><div class="panel-label">OS QUATRO TEMPOS <span class="tag">DIDÁTICO</span></div><h2>Da faísca ao movimento.</h2><p class="muted">O virabrequim dá duas voltas; os comandos de válvulas, uma. Ordem de ignição: <b id="firingOrder">1–3–4–2</b>.</p><div id="bankLegend" hidden></div><div id="cylinders" class="cylinders"></div><div class="education-actions"><button id="eduPlay" class="accent" aria-pressed="true">Ⅱ Pausar ciclo</button><label>Velocidade <select id="eduSpeed"><option value="35">0,5×</option><option value="70" selected>1× · 70°/s</option><option value="140">2×</option></select></label></div><label class="range-label">Ângulo do virabrequim <output id="eduAngle">0° / 720°</output><input id="phase" type="range" min="0" max="719" value="0" aria-label="Ângulo didático do virabrequim"></label><p class="independent">◷ Relógio didático independente. A física, a telemetria e o som continuam em tempo real.</p><div class="stroke-legend"><span>● Admissão</span><span>● Compressão</span><span>● Combustão</span><span>● Escape</span></div></section>
-<section id="explorePanel" class="panel" hidden><div class="panel-label">ANATOMIA DO MOTOR <span class="tag">58 GRUPOS</span></div><h2>Uma peça, uma função.</h2><label class="search"><span>⌕</span><input id="search" type="search" placeholder="Buscar uma peça…" aria-label="Buscar peça"></label><select id="system" aria-label="Filtrar sistema"><option value="all">Todos os sistemas</option></select><div id="parts" class="parts" aria-label="Lista de peças"></div><article id="partDetail" class="part-detail"><span class="eyebrow">SELECIONE UMA PEÇA</span><p>Clique no modelo ou escolha na lista para conhecer a função, localização e possíveis falhas.</p></article></section>
+<section id="explorePanel" class="panel" hidden><div class="panel-label">ANATOMIA DO MOTOR <span id="groupsTag" class="tag">58 GRUPOS</span></div><h2>Uma peça, uma função.</h2><label class="search"><span>⌕</span><input id="search" type="search" placeholder="Buscar uma peça…" aria-label="Buscar peça"></label><select id="system" aria-label="Filtrar sistema"><option value="all">Todos os sistemas</option></select><div id="parts" class="parts" aria-label="Lista de peças"></div><article id="partDetail" class="part-detail"><span class="eyebrow">SELECIONE UMA PEÇA</span><p>Clique no modelo ou escolha na lista para conhecer a função, localização e possíveis falhas.</p></article></section>
 </aside>
 </div>
 <section class="disassembly"><div><span class="control-icon">${icon('cube')}</span><div><b>Desmontagem</b><small>Explore o motor camada por camada</small></div></div><div class="explode-options" role="group" aria-label="Estágios de desmontagem"><button data-explode="0" aria-pressed="true">Montado</button><button data-explode="1" aria-pressed="false">Sem tampas</button><button data-explode="2" aria-pressed="false">Sem cabeçote</button><button data-explode="3" aria-pressed="false">Todas as peças</button></div><input id="explode" type="range" min="0" max="3" step="0.01" value="0" aria-label="Nível de desmontagem"></section>
@@ -38,7 +38,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <footer><span>ENGINELAB 3D <span class="muted">/</span> CIÊNCIA QUE VOCÊ PODE EXPLORAR</span><button id="creditsBtn" class="quiet">Código aberto & créditos ↗</button></footer>
 </main>
 <dialog id="help"><button class="close" data-close aria-label="Fechar">×</button><div class="eyebrow">SEU PRIMEIRO EXPERIMENTO</div><h2>Vamos ligar o motor?</h2><ol><li>Pressione <kbd>R</kbd> para ligar a ignição.</li><li>Segure <kbd>E</kbd> até o motor pegar. O áudio é ativado após sua interação.</li><li>Segure <kbd>C</kbd> e pressione <kbd>↑</kbd> para engatar a primeira.</li><li>Acelere com <kbd>Espaço</kbd> e solte a embreagem gradualmente pelo controle deslizante. Soltar tudo de uma vez pode apagar o motor.</li><li>Use <kbd>B</kbd> para frear. Pressione a embreagem ao parar.</li></ol><p>Os botões dos pedais e da partida funcionam enquanto pressionados. Os controles deslizantes mantêm o valor escolhido. Use <kbd>X</kbd> para raio X; <kbd>1</kbd>, <kbd>2</kbd>, <kbd>3</kbd> para os modos.</p><p>Em câmera lenta, o ciclo funciona até com o motor desligado. O áudio e os números sempre representam a simulação normal.</p><button class="accent" data-close>Entendi, vamos experimentar ↗</button></dialog>
-<dialog id="credits"><button class="close" data-close aria-label="Fechar">×</button><div class="eyebrow">CONSTRUÍDO COM CÓDIGO ABERTO</div><h2>Créditos & licenças</h2><p><a href="https://github.com/SampleSize1/Engine-Atlas" target="_blank" rel="noreferrer">Engine Atlas · SampleSize_1</a><br>Modelo 3D original preservado, dados de peças, tradução e cinemática. Código MIT; <b>engine.glb © SampleSize_1 · CC BY 4.0</b>. Transformações e destaques são aplicados apenas na visualização.</p><p><a href="https://github.com/VinZu17/Engine-Sound-Simulator" target="_blank" rel="noreferrer">Engine Sound Simulator · VinZu17</a><br>Física automotiva, transmissão e síntese sonora adaptadas. Licença MIT.</p><p>Modelos V8/V12 procedurais e síntese por pulsos: EngineLab 3D, MIT. O seletor desta expansão apresenta I4, V12 e V8. Não há gravações de motores. Física derivada do Engine Sound Simulator; não são modelos de marcas comerciais.</p><p>Three.js · MIT. Este é um modelo educacional genérico; torque e som são aproximações. O MVP não reproduz a termodinâmica real nem serve para diagnóstico automotivo.</p><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">Licença do modelo CC BY 4.0 ↗</a></dialog>`;
+<dialog id="credits"><button class="close" data-close aria-label="Fechar">×</button><div class="eyebrow">CONSTRUÍDO COM CÓDIGO ABERTO</div><h2>Créditos & licenças</h2><p><a href="https://github.com/SampleSize1/Engine-Atlas" target="_blank" rel="noreferrer">Engine Atlas · SampleSize_1</a><br>Modelo 3D original preservado, dados de peças, tradução e cinemática. Código MIT; <b>engine.glb © SampleSize_1 · CC BY 4.0</b>. Transformações e destaques são aplicados apenas na visualização.</p><p><a href="https://github.com/VinZu17/Engine-Sound-Simulator" target="_blank" rel="noreferrer">Engine Sound Simulator · VinZu17</a><br>Física automotiva, transmissão e síntese sonora adaptadas. Licença MIT.</p><p>V12 detalhado: hrlpavan/hrl-v12-engine, MIT © Pavan Kumar Sadashiv. Geometria procedural adaptada, sem logotipos; animação e desmontagem por conjuntos. Áudio gerado com ange-yaghi/engine-sim e Vangardo/engine-sim-unity-audio, MIT; não são gravações nem réplicas acústicas de marcas. Veja fontes e alterações no documento de créditos incluído no ZIP.</p><p>Three.js · MIT. Este é um modelo educacional genérico; torque e som são aproximações. O MVP não reproduz a termodinâmica real nem serve para diagnóstico automotivo.</p><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">Licença do modelo CC BY 4.0 ↗</a></dialog>`;
 
 const session = new LabSession();
 let vehicle = session.vehicle;
@@ -69,9 +69,9 @@ function explode(level: number) {
   document.querySelectorAll<HTMLButtonElement>('[data-explode]').forEach(b => b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.explode) - level) < 0.05)));
 }
 function selectPart(group: string) {
-  if(session.profile.detail==='schematic'){
+  if(session.profile.detail==='hrl'){
     const part=diagramParts[group as keyof typeof diagramParts];if(!part)return;
-    model.select(group);$('partDetail').innerHTML=`<span class="eyebrow">ESQUEMA DIDÁTICO PRÓPRIO</span><h3>${part.name}</h3><p>${part.does}</p><p>Geometria simplificada correspondente ao motor selecionado; não é o modelo Atlas detalhado.</p>`;
+    model.select(group);$('partDetail').innerHTML=`<span class="eyebrow">MONTAGEM DETALHADA · HRL / MIT</span><h3>${part.name}</h3><p>${part.does}</p><p>Geometria procedural detalhada reutilizada do HRL. Separação por conjuntos; animação cinemática educativa, sem certificação de fabricante.</p>`;
     if(presentation.mode!=='explore')setMode('explore');return;
   }
   model.select(group); const groupData = atlas.groups[group as keyof typeof atlas.groups];
@@ -85,8 +85,8 @@ function selectPart(group: string) {
 function renderParts() {
   const query = $<HTMLInputElement>('search').value.toLocaleLowerCase('pt-BR');
   const region = $<HTMLSelectElement>('system').value;
-  if(session.profile.detail==='schematic'){
-    $('parts').innerHTML=Object.entries(diagramParts).filter(([id,p])=>p.name.toLocaleLowerCase('pt-BR').includes(query)&&(region==='all'||(region==='top'?['valves','cylinders'].includes(id):!['valves','cylinders'].includes(id)))).map(([id,p])=>`<button data-part="${id}"><span>${p.name}</span><span>↗</span></button>`).join('')||'<p>Nenhuma peça encontrada.</p>';return;
+  if(session.profile.detail==='hrl'){
+    $('parts').innerHTML=Object.entries(diagramParts).filter(([id,p])=>p.name.toLocaleLowerCase('pt-BR').includes(query)&&(region==='all'||(p.region===region))).map(([id,p])=>`<button data-part="${id}"><span>${p.name}</span><span>↗</span></button>`).join('')||'<p>Nenhuma peça encontrada.</p>';return;
   }
   const entries = Object.entries(atlas.groups).filter(([id, g]) => (region === 'all' || g.region === region) && `${names[id]?.join(' ')} ${id}`.toLocaleLowerCase('pt-BR').includes(query));
   $('parts').innerHTML = entries.map(([id]) => `<button data-part="${id}" aria-pressed="false"><span>${names[id]?.[1] || id}</span><span>↗</span></button>`).join('') || '<p class="muted">Nenhuma peça encontrada.</p>';
@@ -101,13 +101,15 @@ $('engineSelect').addEventListener('change',()=>{
   document.querySelector('#app')!.setAttribute('data-cylinders',String(session.profile.cylinders));
   $('profileMeta').textContent=`${session.profile.layout==='v60'?'V12 · 60°':session.profile.layout==='v90'?'V8 · CROSS-PLANE':'I4 · ATLAS'} · ${session.profile.firingOrder.join('–')}`;
   $('firingOrder').textContent=session.profile.firingOrder.join('–');
-  $('profileDescription').textContent=session.profile.detail==='atlas'?'Atlas original · 4 cilindros · modelo detalhado':`Esquema didático próprio · ${session.profile.cylinders} cilindros · 2 bancadas de ${session.profile.cylinders/2}`;
-  document.querySelector('.disassembly b')!.textContent=session.profile.detail==='atlas'?'Desmontagem':'Separação didática';
+  $('profileDescription').textContent=session.profile.detail==='atlas'?'Atlas original · 4 cilindros · modelo detalhado':'HRL detalhado · V12 60° · 48 válvulas';
+  document.querySelector('.disassembly b')!.textContent=session.profile.detail==='atlas'?'Desmontagem':'Desmontagem por conjuntos';
+  document.querySelectorAll('[data-explode]').forEach((b,i)=>{b.textContent=(session.profile.detail==='atlas'?['Montado','Sem tampas','Sem cabeçote','Todas as peças']:['Montado','Conjuntos externos','Cabeçotes','Conjuntos separados'])[i];});
   $('rpmMax').textContent=(session.profile.redline/1000).toLocaleString('pt-BR');
-  $('partCount').textContent=session.profile.detail==='atlas'?'211 peças originais':`${session.profile.cylinders} cilindros · esquema próprio`;
+  $('groupsTag').textContent=session.profile.detail==='atlas'?'58 GRUPOS':'13 CONJUNTOS';
+  $('partCount').textContent=session.profile.detail==='atlas'?'211 peças originais':'12 cilindros · 48 válvulas';
   $('system').innerHTML=session.profile.detail==='atlas'?'<option value="all">Todos os sistemas</option>'+Object.entries(regions).map(([id,label])=>`<option value="${id}">${label}</option>`).join(''):'<option value="all">Todos os componentes</option><option value="bottom">Pistões, bielas e virabrequim</option><option value="top">Cilindros e válvulas</option>';
   $<HTMLInputElement>('search').value='';$('partDetail').innerHTML='<p>Selecione uma peça deste motor para conhecer sua função.</p>';renderParts();
-  setMode(presentation.mode);feedback(`Selecionado: ${session.profile.name}. Áudio sintetizado localmente; perfil anterior parado e silenciado.`);
+  setMode(presentation.mode);feedback(`Selecionado: ${session.profile.name}. Áudio gerado com Engine Simulator; perfil anterior parado e silenciado.`);
 });
 $('parts').addEventListener('click', e => { const id = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-part]')?.dataset.part; if (id) selectPart(id); });
 $('search').addEventListener('input', renderParts);
@@ -191,15 +193,15 @@ function updateUI(angle: number) {
   $('engineStatus').textContent = s.isRunning ? 'EM FUNCIONAMENTO' : s.isStarterEngaged ? 'DANDO PARTIDA' : s.ignitionOn ? 'IGNIÇÃO LIGADA' : 'DESLIGADO';
   $('engineStatus').classList.toggle('on', s.isRunning); $('ignition').setAttribute('aria-pressed', String(s.ignitionOn));
   $('instruction').textContent = s.isRunning ? s.gear === 0 ? 'Motor em ponto morto. Pressione a embreagem e engate a primeira marcha.' : 'Acelere e solte a embreagem aos poucos. Ao parar, pressione a embreagem.' : s.ignitionOn ? 'Segure a partida (E). Use ponto morto ou pressione a embreagem.' : 'Ligue a ignição (R) e segure o motor de partida (E) para começar.';
-  $('audioStatus').textContent = audioEnabled ? audio.volume ? 'SÍNTESE EM TEMPO REAL' : 'SEM VOLUME' : 'SOM INATIVO';
+  $('audioStatus').textContent = audioEnabled ? audio.volume ? 'ÁUDIO ENGINE SIM' : 'SEM VOLUME' : 'SOM INATIVO';
   document.querySelectorAll<HTMLButtonElement>('[data-hold]').forEach(b => { const key = b.dataset.hold as Pedal; const pressed = key === 'starter' ? s.isStarterEngaged : s[key] > 0; b.classList.toggle('held', pressed); b.setAttribute('aria-pressed', String(pressed)); });
-  $('angleBadge').textContent = presentation.mode === 'education' ? `RELÓGIO DIDÁTICO · ${Math.floor(angle)}° / 720°` : `${session.profile.detail==='atlas'?'ATLAS DETALHADO':'ESQUEMA DIDÁTICO'} · FASE ${Math.floor(angle)}°`;
+  $('angleBadge').textContent = presentation.mode === 'education' ? `RELÓGIO DIDÁTICO · ${Math.floor(angle)}° / 720°` : `${session.profile.detail==='atlas'?'ATLAS DETALHADO':'HRL V12 DETALHADO'} · FASE ${Math.floor(angle)}°`;
   if (presentation.mode === 'education') {
     const indices=Array.from({length:session.profile.cylinders},(_,i)=>i);
-    const banked=session.profile.detail==='schematic';if(banked)indices.sort((a,b)=>a%2-b%2||a-b);
+    const banked=session.profile.detail==='hrl';
     $('cylinders').classList.toggle('banked',banked);$('cylinders').style.setProperty('--bank-count',String(session.profile.cylinders/2));
     const short:Record<string,string>={power:'Comb.',exhaust:'Escape',intake:'Adm.',compression:'Comp.'};
-    $('cylinders').innerHTML=indices.map(i=>{const st=strokeOf(session.profile,i,angle);return `<div data-stroke="${st}" data-cylinder="${i+1}" data-bank="${i%2===0?'A':'B'}" aria-label="Cilindro ${i+1}, ${strokeNames[st]}"><b>${i+1}</b><span>${banked?`${i%2===0?'A':'B'}${Math.floor(i/2)+1}`:`CILINDRO ${i+1}`}</span><strong title="${strokeNames[st]}">${banked?short[st]:strokeNames[st]}</strong></div>`;}).join('');
+    $('cylinders').innerHTML=indices.map(i=>{const st=strokeOf(session.profile,i,angle);return `<div data-stroke="${st}" data-cylinder="${i+1}" data-bank="${i<6?'A':'B'}" aria-label="Cilindro ${i+1}, ${strokeNames[st]}"><b>${i+1}</b><span>${banked?`${i<6?'A':'B'}${i%6+1}`:`CILINDRO ${i+1}`}</span><strong title="${strokeNames[st]}">${banked?short[st]:strokeNames[st]}</strong></div>`;}).join('');
     $('eduAngle').textContent = `${Math.floor(angle)}° / 720°`; $<HTMLInputElement>('phase').value = String(Math.floor(angle));
   }
   drawWave();

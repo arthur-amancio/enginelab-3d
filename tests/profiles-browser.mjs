@@ -1,27 +1,23 @@
+import { installAudioProbe } from './audio-probe.mjs';
 import {chromium} from '@playwright/test';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 const base=process.env.BASE_URL||'http://localhost:4173';
 const dir=process.env.PROFILE_RESULTS||'test-results/profiles';await mkdir(dir,{recursive:true});
-const b=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:process.platform==='linux'?{executablePath:'/usr/bin/chromium'}:{}),headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const b=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:process.platform==='linux'?{executablePath:'/usr/bin/chromium'}:{}),headless:true,args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1', '--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const context=await b.newContext({viewport:{width:1366,height:768}}),page=await context.newPage();page.setDefaultTimeout(45000);
 const report={platform:process.platform,node:process.version,commit:process.env.TESTED_COMMIT||'local',checks:[],audio:[],errors:[],external:[],listeningTest:false};
 page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text())});page.on('response',r=>{if(r.status()>=400)report.errors.push(`${r.status()} ${r.url()}`)});
 await context.route('**/*',r=>{if(new URL(r.request().url()).origin!==new URL(base).origin){report.external.push(r.request().url());return r.abort();}return r.continue();});
-await page.addInitScript(()=>{
-  window.__profileSound={metrics:null,analysers:[],context:null};
-  const C=window.AudioContext,N=window.AudioWorkletNode;
-  window.AudioContext=class extends C{constructor(...a){super(...a);window.__profileSound.context=this;}createAnalyser(){const n=super.createAnalyser();window.__profileSound.analysers.push(n);return n;}};
-  window.AudioWorkletNode=class extends N{constructor(...a){super(...a);this.port.addEventListener('message',e=>window.__profileSound.metrics=e.data);this.port.start();this.port.postMessage({observe:true});}};
-});
-const specs=[{id:'atlas-i4',n:4,idle:850,limit:6500,model:'Modelo detalhado original'},{id:'v12-60',n:12,idle:750,limit:7500,model:'V12 de 60 graus'},{id:'crossplane-v8',n:8,idle:700,limit:6000,model:'V8 cross-plane'}];
+await installAudioProbe(page,'__profileSound');
+const specs=[{id:'atlas-i4',n:4,idle:850,limit:6500,model:'Modelo detalhado original'},{id:'v12-60',n:12,idle:750,limit:6000,model:'V12 de 60 graus'}];
 const slider=(id,v)=>page.locator(`#${id}`).evaluate((e,v)=>{e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}));},v);
 const waitRPM=(min,max=8000)=>page.waitForFunction(([min,max])=>{const r=Number(document.querySelector('#rpm').textContent.replace(/\D/g,''));return r>=min&&r<=max;},[min,max]);
 async function check(name,fn){await fn();report.checks.push(name);console.log('PASS',name);}
 async function captureSound(spec,label){
-  await page.waitForFunction(({id,n})=>{const a=window.__profileSound,m=a.metrics,r=Number(document.querySelector('#rpm').textContent.replace(/\D/g,''));return a.context?.state==='running'&&m?.profileId===id&&r>500&&Math.abs(m.firingFrequency-r*n/120)/(r*n/120)<.16;},spec);
-  const sample=await page.evaluate(({n,label})=>{const a=window.__profileSound,m=a.metrics,buffer=new Float32Array(256);a.analysers[0].getFloatTimeDomainData(buffer);return {...m,label,rpmUI:Number(document.querySelector('#rpm').textContent.replace(/\D/g,'')),wavePeak:Math.max(...buffer.map(Math.abs))};},{...spec,label});
-  assert.ok(sample.wavePeak>1e-5);assert.ok(sample.wavePeak<.91);assert.ok(sample.peak<.91);report.audio.push(sample);console.log('AUDIO',JSON.stringify(sample));return sample;
+  await page.waitForFunction(({id,n})=>{const a=window.__profileSound,m=a.snapshot(n),r=Number(document.querySelector('#rpm').textContent.replace(/\D/g,''));return a.context?.state==='running'&&m.profileId===id&&r>500&&Math.abs(m.firingFrequency-r*n/120)/(r*n/120)<.16;},spec);
+  const sample=await page.evaluate(({n,label})=>{const a=window.__profileSound,m=a.snapshot(n),buffer=new Float32Array(256);a.analysers[0].getFloatTimeDomainData(buffer);return {...m,label,rpmUI:Number(document.querySelector('#rpm').textContent.replace(/\D/g,'')),wavePeak:Math.max(...buffer.map(Math.abs))};},{...spec,label});
+  assert.ok(sample.wavePeak>1e-5);assert.ok(sample.wavePeak<.91);report.audio.push(sample);console.log('AUDIO',JSON.stringify(sample));return sample;
 }
 try{
   await page.goto(base);await page.waitForFunction(()=>document.querySelector('#loading').hidden);assert.equal(await page.locator('#engineSelect').inputValue(),'atlas-i4');
@@ -30,7 +26,7 @@ try{
       await page.locator('#reset').click();await page.waitForFunction(()=>!document.querySelector('#engineSelect').disabled);
       await page.selectOption('#engineSelect',spec.id);if(spec.id==='atlas-i4')await page.selectOption('#engineSelect','v12-60').then(()=>page.selectOption('#engineSelect','atlas-i4'));
       assert.match(await page.locator('#viewer canvas').getAttribute('aria-label'),new RegExp(spec.model));
-      assert.match(await page.locator('#profileDescription').innerText(),spec.n===4?/Atlas original/:new RegExp(`2 bancadas de ${spec.n/2}`));
+      assert.match(await page.locator('#profileDescription').innerText(),spec.n===4?/Atlas original/:/HRL detalhado/);
       assert.equal(await page.locator('#gearControl').innerText(),'N');
     });
     await check(`${spec.id}: modos, bancadas e projetor 1366/1920`,async()=>{
@@ -49,7 +45,7 @@ try{
       }
       await page.setViewportSize({width:1366,height:768});
       await page.locator('[data-mode="education"]').click();await page.locator('#eduPlay').click();const seen=new Set();for(const a of [0,180,360,540]){await slider('phase',a);await page.waitForFunction(a=>document.querySelector('#eduAngle').textContent===`${a}° / 720°`,a);seen.add(await page.locator('#cylinders [data-cylinder="1"]').getAttribute('data-stroke'));}assert.equal(seen.size,4);
-      await page.locator('[data-mode="explore"]').click();await page.locator('#search').fill('virabrequim');await page.locator('[data-part="crankshaft"]').click();assert.match(await page.locator('#partDetail').innerText(),spec.n===4?/Transforma o sobe e desce/:/esquema/i);
+      await page.locator('[data-mode="explore"]').click();await page.locator('#search').fill('virabrequim');await page.locator(spec.n===4?'[data-part="crankshaft"]':'[data-part="crank"]').click();assert.match(await page.locator('#partDetail').innerText(),spec.n===4?/Transforma o sobe e desce/:/Geometria procedural detalhada/i);
       await page.locator('[data-explode="3"]').click();await page.locator('[data-explode="0"]').click();await page.locator('[data-mode="simulate"]').click();
     });
     await check(`${spec.id}: partida, bloqueio seguro e som na lenta`,async()=>{
@@ -73,7 +69,7 @@ try{
       await page.waitForFunction(()=>{const a=window.__profileSound,buffer=new Float32Array(256);a.analysers[0].getFloatTimeDomainData(buffer);return Math.max(...buffer.map(Math.abs))<1e-6;});
     });
   }
-  const idle=report.audio.filter(s=>s.label==='lenta');assert.equal(new Set(idle.map(s=>Math.round(s.firingFrequency))).size,3);
+  const idle=report.audio.filter(s=>s.label==='lenta');assert.equal(new Set(idle.map(s=>Math.round(s.firingFrequency))).size,2);
   assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);report.result='passed';console.log(`${report.checks.length} verificações dos perfis passaram; sem escuta humana.`);
 }catch(e){report.result='failed';report.failure=e.stack;await page.screenshot({path:`${dir}/failure.png`});console.error(report.errors);throw e;}
 finally{await writeFile(`${dir}/report.json`,JSON.stringify(report,null,2));await b.close();}
