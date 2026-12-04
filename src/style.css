@@ -21,3 +21,58 @@
   #educationPanel h2{display:none}#educationPanel>p{font-size:9px;line-height:1.4;margin:6px 0}.cylinders{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0}.cylinders>div{padding:6px 4px}.cylinders b{float:none;display:block;font-size:16px;margin-bottom:3px}.cylinders span{font-size:6px;white-space:nowrap}.cylinders strong{font-size:8px;margin-top:5px}.education-actions .accent{padding:8px 10px}.range-label{margin-top:10px}.range-label input{margin:10px 0}.stroke-legend{margin-top:8px;gap:8px;font-size:7px}.independent{font-size:8px!important}
   #explorePanel h2{font-size:19px;margin:10px 0}.parts{max-height:110px}.part-detail{padding-top:12px;margin-top:12px}
 }
+:root .fair-dialog{width:min(920px,94vw);max-width:920px;max-height:92dvh;overflow:auto;padding:28px;color:#e7ebea;background:#192126;border:1px solid #526359;border-radius:14px}
+.fair-dialog::backdrop{background:#050b10c9}.fair-dialog h2{margin:10px 0}.fair-dialog p{font-size:13px}.fair-toolbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:14px 0}.fair-toolbar label{display:flex;align-items:center;gap:8px}.fair-toolbar button,.fair-dialog p button{padding:8px 12px}.fair-toolbar select{padding:6px;color:inherit;background:#25332e;border:1px solid #526359;border-radius:5px}.fair-toolbar input[type=checkbox]{accent-color:#b5ef6b}.cycle-layout{display:grid;grid-template-columns:1.1fr 1fr;gap:20px;align-items:center}.cycle-layout svg,#dynoGraph{width:100%;height:auto;background:#101b1c;border-radius:10px}.cycle-layout svg{max-height:42vh}.cycle-layout article{min-width:0}.fair-sequence{display:flex;flex-wrap:wrap;gap:7px}.fair-sequence span{border-left:3px solid;padding:5px 8px;background:#111b1c;font-size:11px}.fair-dialog .range-label{display:block;margin-top:16px}.fair-dialog input[type=range]{display:block;width:100%;accent-color:#b5ef6b;margin-top:12px}.fair-readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.fair-readouts span{display:block;font:9px var(--mono);color:#9aaca5}.fair-readouts strong{display:block;font-size:23px;margin-top:8px}.fair-note{font-size:11px!important;color:#9aaca5}.tabs #combustionBtn,.tabs #dynoBtn{font-size:11px;padding-left:12px;padding-right:12px}
+@media(max-width:800px){.tabs{flex-wrap:wrap;height:auto}.local-badge{display:none}.tabs #combustionBtn,.tabs #dynoBtn{padding:10px}.cycle-layout{grid-template-columns:1fr}.cycle-layout svg{max-height:34vh}.fair-readouts strong{font-size:16px}:root .fair-dialog{padding:22px 16px}.fair-toolbar{gap:10px}.fair-readouts span{font-size:8px}}
+.viewer-card {
+  background: radial-gradient(ellipse at 48% 36%, #435363 0%, #263746 38%, #121e2a 76%);
+  border-color: #465767;
+}
+.viewer-heading b { color: #e0ebf3; }
+.viewer-heading .mono { color: #c0d1dd; }
+.viewer-tools button, .viewer-settings select {
+  background: #13212eed;
+  border: 1px solid #576e80;
+  color: #eef5fb;
+}
+.viewer-tools button:hover, .viewer-settings select:hover { background: #2c4051; }
+.viewer-foot { background: #13212ee8; color: #c4d3de; border-color: #394e62; }
+.viewer-settings {
+  position: absolute;
+  top: 53px;
+  right: 20px;
+  display: flex;
+  gap: 10px;
+}
+.viewer-settings label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: #e1edf5;
+}
+.viewer-settings select { padding: 6px; border-radius: 7px; font-size: 11px; cursor: pointer; }
+#focusPart {
+  display: block;
+  margin-top: 10px;
+  padding: 8px 12px;
+  color: var(--lime);
+  border-color: #596f55;
+}
+@media (min-width: 1200px) {
+  .workspace { grid-template-columns: minmax(0, 1fr) 310px; }
+}
+@media (max-width: 1150px) {
+  .viewer-settings { top: auto; right: 12px; bottom: 66px; }
+}
+@media (max-width: 480px) {
+  .viewer-settings { right: 10px; gap: 7px; }
+  .viewer-settings select { max-width: 120px; }
+}
+.gallery-options,.gallery-bar {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gallery-options button,.gallery-play {padding:9px 14px}
+.gallery-options [aria-pressed=true] {background:#b5ef6b;color:#132015}
+.gallery-stage {margin:16px 0;height:clamp(220px,43vh,480px);overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at 50% 42%,#465967,#162430 76%)}
+.gallery-stage canvas {display:block;touch-action:none}
+.gallery-bar {justify-content:space-between}
+.engine-gallery small {color:#a8b9bd}

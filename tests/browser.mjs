@@ -103,6 +103,84 @@ try {
     await page.locator('#helpBtn').click(); assert.match(await page.locator('#help').innerText(), /emb­?reagem|embreagem/); await page.keyboard.press('Escape');
     await page.locator('#reset').click(); assert.equal(await page.locator('#rpm').innerText(), '0');
   });
+  await check('combustão ampliada: tempos, cilindros, pausa e sincronismo', async () => {
+    await page.locator('#combustionBtn').click();
+    assert.equal(await page.locator('#combustionLab').evaluate(e => e.open), true);
+    await page.locator('#cycleSpeed').selectOption('140');
+    assert.equal(await page.locator('#eduSpeed').inputValue(), '140');
+    for (const [angle, expected] of [[30, 'Combustão'], [210, 'Escape'], [390, 'Admissão'], [570, 'Compressão']]) {
+      await page.locator('#cyclePhase').evaluate((e, angle) => { e.value = String(angle); e.dispatchEvent(new Event('input')); }, angle);
+      await page.waitForFunction(value => document.querySelector('#cycleDegrees').textContent === `${value}°`, angle);
+      assert.match(await page.locator('#cycleTitle').innerText(), new RegExp(expected));
+      assert.equal(await page.locator('#phase').inputValue(), String(angle));
+    }
+    await page.locator('#focusCylinder').selectOption({ value: '1' });
+    await page.waitForFunction(() => document.querySelector('#cycleAngle').textContent.includes('CILINDRO 2'));
+    const phase = await page.locator('#cyclePhase').inputValue();
+    await page.keyboard.press('r'); // atalhos da simulação não atravessam o modal
+    assert.equal(await page.locator('#ignition').getAttribute('aria-pressed'), 'false');
+    await page.waitForTimeout(150); assert.equal(await page.locator('#cyclePhase').inputValue(), phase);
+    await page.screenshot({ path: 'test-results/combustion-desktop.png' });
+    await page.keyboard.press('Escape');
+  });
+  await check('dinamômetro nominal: comparação de torque e potência e seguimento de RPM', async () => {
+    await page.locator('#dynoBtn').click();
+    await page.locator('[data-probe="4000"]').click();
+    await page.waitForFunction(() => document.querySelector('#dynoTorque').textContent.includes('195'));
+    assert.equal(await page.locator('#dynoFollow').isChecked(), false);
+    assert.match(await page.locator('#dynoPower').innerText(), /81,7/);
+    await page.locator('[data-probe="5500"]').click();
+    await page.waitForFunction(() => document.querySelector('#dynoTorque').textContent.includes('180'));
+    assert.match(await page.locator('#dynoPower').innerText(), /103,7/);
+    await page.screenshot({ path: 'test-results/dyno-desktop.png' });
+    await page.locator('#dynoFollow').check();
+    await page.waitForFunction(() => document.querySelector('#dynoRPM').textContent === '0 RPM');
+    await page.keyboard.press('Escape');
+  });
+  await check('novos painéis cabem no celular e explicação das peças continua disponível', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [button, dialog] of [['combustionBtn', 'combustionLab'], ['dynoBtn', 'dynoLab']]) {
+      await page.locator(`#${button}`).click();
+      assert.equal(await page.locator(`#${dialog}`).evaluate(e => e.scrollWidth > e.clientWidth + 1), false);
+      await page.screenshot({ path: `test-results/${dialog}-mobile.png` });
+      await page.keyboard.press('Escape');
+    }
+    await page.locator('[data-mode="explore"]').click();
+    await page.locator('#system').selectOption('all'); await page.locator('#search').fill('virabrequim');
+    await page.locator('[data-part="crankshaft"]').click();
+    assert.match(await page.locator('#partDetail').innerText(), /O que faz[\s\S]*Onde fica[\s\S]*Quando falha/);
+  });
+  await check('vistas da câmera, raio X, aproximação e qualidade gráfica', async () => {
+    const camera = page.locator('#cameraView');
+    await camera.selectOption('top');
+    if (!production) {
+      await page.waitForFunction(() => window.__lab.model.controls.getPolarAngle() < .1);
+    }
+    await camera.selectOption('inside');
+    assert.equal(await page.locator('#xray').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#explode').inputValue(), '0');
+    await page.locator('#xray').click();
+    assert.equal(await camera.inputValue(), 'side');
+    let overviewDistance = 0;
+    if (!production) {
+      await page.waitForFunction(() => Math.abs(window.__lab.model.controls.getPolarAngle() - 1.49) < .03);
+      overviewDistance = await page.evaluate(() => window.__lab.model.controls.getDistance());
+    }
+    await page.locator('#focusPart').click();
+    if (!production) {
+      await page.waitForFunction(before => {
+        const { model } = window.__lab;
+        return model.controls.getDistance() < before && model.records.some(record =>
+          record.data.group === 'crankshaft' && record.material.opacity === 1) &&
+          model.records.some(record => record.data.group !== 'crankshaft' && record.material.opacity === .035);
+      }, overviewDistance);
+    }
+    await page.locator('#visualQuality').selectOption('light');
+    if (!production) assert.equal(await page.evaluate(() => window.__lab.model.scene.environment), null);
+    await page.locator('#visualQuality').selectOption('studio');
+    await page.locator('#home').click();
+    assert.equal(await camera.inputValue(), 'overview');
+  });
   assert.deepEqual(errors, []); assert.deepEqual(external, []); assert.deepEqual(badResponses, []);
   console.log(`\n${results.length} testes de navegador passaram (${production ? 'produção' : 'desenvolvimento'}). Rede externa bloqueada; sem erros JavaScript/HTTP.`);
 } catch (error) {

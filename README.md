@@ -47,6 +47,14 @@ A CI também produz um artefato `EngineLab-3D-offline` com esses arquivos, docum
 
 ## Controles
 
+### Recursos da feira
+
+- **Combustão ampliada**, na barra de modos: corte esquemático de um cilindro com pistão, biela, virabrequim, válvulas, faísca e setas de fluxo. Escolha entre os quatro cilindros, pause, ajuste a velocidade ou arraste o ângulo. Usa o mesmo relógio didático e a mesma cinemática do modelo 3D; as proporções do corte são ilustrativas. Feche com × ou Escape.
+- **Dinamômetro**, na mesma barra: gráfico de referência de torque (N·m) e potência (kW), com eixos separados e marcador que acompanha o RPM. Arrastar a rotação ou escolher 4.000/5.500 RPM ativa investigação manual. Marque “Acompanhar RPM” para voltar ao estado ao vivo. A curva é a nominal configurada em `src/config.ts`, não uma medição de torque sob carga, e não inclui perdas ou posição do acelerador. A potência é calculada por `T × RPM × 2π / 60.000`.
+- **Explicações das peças**: continuam por clique no modelo ou na lista, com função, localização e consequências das falhas. Não há quiz ou pontuação.
+
+Referências funcionais: exploração livre do [Engine Atlas](https://github.com/SampleSize1/Engine-Atlas), curvas de torque do [Engine Sound Simulator](https://github.com/VinZu17/Engine-Sound-Simulator) e conceito de bancada do [Engine Simulator](https://github.com/ange-yaghi/engine-sim). Os painéis novos são implementação local; não incorporam o simulador C++ nem acrescentam dependências ou serviços remotos.
+
 | Tecla | Ação |
 | --- | --- |
 | `R` | Liga/desliga a ignição |

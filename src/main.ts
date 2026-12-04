@@ -3,6 +3,9 @@ import { Vehicle } from './core/Vehicle';
 import { engineConfig } from './config';
 import { LabAudio } from './audio/LabAudio';
 import { AtlasRenderer, atlas, names, notes, regions } from './atlas/AtlasRenderer';
+import type { CameraView } from './atlas/AtlasRenderer';
+import { FairLab } from './fair/FairLab';
+import { installGallery } from './fair/EngineGallery';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const icon = (name: string) => ({ cube: '◇', sound: '≋', rotate: '⟲', expand: '⛶', power: '⏻', play: '▷', arrow: '↗' }[name] || name);
@@ -17,7 +20,11 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <div id="viewer"><div id="loading" class="loading"><span class="loader"></span> Carregando modelo original…</div></div>
 <div class="viewer-tools"><button id="xray" aria-pressed="false" title="Raio X (X)">◇ Raio X</button><button id="home" title="Centralizar câmera">${icon('rotate')} Centralizar</button><button id="fullscreen" title="Tela cheia">${icon('expand')}</button></div>
 <div id="angleBadge" class="angle-badge">MODELO ORIGINAL · ENGINE ATLAS</div>
-<div class="viewer-foot"><span>↔ Arraste para girar <span>·</span> Role para aproximar</span><span id="partCount">211 peças</span></div>
+<div class="viewer-settings">
+  <label>Vista <select id="cameraView"><option value="overview">Perspectiva</option><option value="front">Frente</option><option value="side">Lateral</option><option value="top">Superior</option><option value="inside">Interior · raio X</option></select></label>
+  <label>Gráficos <select id="visualQuality"><option value="studio">Estúdio</option><option value="light">Leve</option></select></label>
+</div>
+<div class="viewer-foot"><span>Arraste para girar <span>·</span> Role para aproximar</span><span id="partCount">211 peças</span></div>
 </section>
 <aside class="side-panel">
 <section id="simulationPanel" class="panel"><div class="panel-label">TELEMETRIA <span id="engineStatus" class="engine-status">DESLIGADO</span></div>
@@ -44,6 +51,7 @@ const presentation = { mode: 'simulate', explode: 0, xray: false, eduAngle: 0, e
 const held = { throttle: new Set<string>(), brake: new Set<string>(), clutch: new Set<string>(), starter: new Set<string>() };
 type Pedal = keyof typeof held;
 let model: AtlasRenderer;
+let selectedPart = '';
 let lastNow = 0, uiTime = 0;
 let audioEnabled = false;
 const feedback = (text: string) => { $('feedback').textContent = text; };
@@ -66,10 +74,20 @@ function explode(level: number) {
   document.querySelectorAll<HTMLButtonElement>('[data-explode]').forEach(b => b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.explode) - level) < 0.05)));
 }
 function selectPart(group: string) {
+  if (!model?.loaded) return;
+  selectedPart = group;
   model.select(group); const groupData = atlas.groups[group as keyof typeof atlas.groups];
   const data = notes[group];
   $('partDetail').innerHTML = `<span class="eyebrow">${regions[groupData.region] || 'COMPONENTE'}</span><h3>${names[group]?.[1] || groupData.tech}</h3>${data ? `<dl><dt>O que faz</dt><dd>${data.does}</dd><dt>Onde fica</dt><dd>${data.where}</dd><dt>Quando falha</dt><dd>${data.fails}</dd></dl>` : ''}`;
   document.querySelectorAll<HTMLButtonElement>('[data-part]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.part === group)));
+  $('partDetail').insertAdjacentHTML('beforeend', '<button id="focusPart" type="button">Aproximar peça no 3D</button>');
+  $('focusPart').onclick = () => {
+    model.focusPart();
+    document.querySelector('.viewer-card')!.scrollIntoView({
+      block: 'nearest',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  };
   if (presentation.mode !== 'explore') setMode('explore');
   const layer = Math.max(...atlas.bones.filter(b => b.group === group).map(b => b.layer));
   if (presentation.explode < layer) explode(layer);
@@ -78,7 +96,7 @@ function renderParts() {
   const query = $<HTMLInputElement>('search').value.toLocaleLowerCase('pt-BR');
   const region = $<HTMLSelectElement>('system').value;
   const entries = Object.entries(atlas.groups).filter(([id, g]) => (region === 'all' || g.region === region) && `${names[id]?.join(' ')} ${id}`.toLocaleLowerCase('pt-BR').includes(query));
-  $('parts').innerHTML = entries.map(([id]) => `<button data-part="${id}" aria-pressed="false"><span>${names[id]?.[1] || id}</span><span>↗</span></button>`).join('') || '<p class="muted">Nenhuma peça encontrada.</p>';
+  $('parts').innerHTML = entries.map(([id]) => `<button data-part="${id}" aria-pressed="${id === selectedPart}"><span>${names[id]?.[1] || id}</span><span>↗</span></button>`).join('') || '<p class="muted">Nenhuma peça encontrada.</p>';
 }
 $('system').innerHTML += Object.entries(regions).map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
 renderParts();
@@ -88,8 +106,26 @@ $('system').addEventListener('change', () => { model.filter($<HTMLSelectElement>
 document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode!));
 document.querySelectorAll<HTMLButtonElement>('[data-explode]').forEach(b => b.onclick = () => explode(Number(b.dataset.explode)));
 $('explode').addEventListener('input', e => explode(Number((e.target as HTMLInputElement).value)));
-$('xray').onclick = () => { presentation.xray = !presentation.xray; $('xray').setAttribute('aria-pressed', String(presentation.xray)); };
-$('home').onclick = () => model.home(presentation.explode);
+$('xray').onclick = () => {
+  presentation.xray = !presentation.xray;
+  $('xray').setAttribute('aria-pressed', String(presentation.xray));
+  const view = $<HTMLSelectElement>('cameraView');
+  if (!presentation.xray && view.value === 'inside') view.value = 'side';
+};
+$('cameraView').addEventListener('change', () => {
+  const view = $<HTMLSelectElement>('cameraView').value;
+  if (view === 'inside') {
+    explode(0);
+    presentation.xray = true;
+    $('xray').setAttribute('aria-pressed', 'true');
+  }
+  model?.setView(view === 'inside' ? 'side' : view as CameraView, presentation.explode);
+});
+$('visualQuality').addEventListener('change', () => model?.setQuality($<HTMLSelectElement>('visualQuality').value === 'studio'));
+$('home').onclick = () => {
+  $<HTMLSelectElement>('cameraView').value = 'overview';
+  model?.setView('overview', presentation.explode);
+};
 $('fullscreen').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { feedback('Tela cheia indisponível neste navegador.'); } };
 $('ignition').onclick = () => { vehicle.toggleIgnition(); void enableAudio(); };
 $('audioBtn').onclick = () => void enableAudio();
@@ -100,7 +136,23 @@ function shift(dir: number) {
   else feedback(`Marcha ${vehicle.getState().gear || 'neutra'} engatada. Solte a embreagem gradualmente e acelere.`);
 }
 $('gearUp').onclick = () => shift(1); $('gearDown').onclick = () => shift(-1);
-$('reset').onclick = () => { releaseAll(); vehicle.reset(); explode(0); presentation.xray = false; $('xray').setAttribute('aria-pressed', 'false'); model.select(''); model.filter('all'); $<HTMLSelectElement>('system').value = 'all'; renderParts(); presentation.eduAngle = 0; setMode('simulate'); feedback('Bancada reiniciada. Ligue a ignição para começar.'); };
+$('reset').onclick = () => {
+  releaseAll();
+  vehicle.reset();
+  explode(0);
+  presentation.xray = false;
+  $('xray').setAttribute('aria-pressed', 'false');
+  selectedPart = '';
+  model?.select('');
+  model?.filter('all');
+  $<HTMLSelectElement>('system').value = 'all';
+  renderParts();
+  $('partDetail').replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Clique em uma peça do modelo ou escolha pela lista.' }));
+  $('home').click();
+  presentation.eduAngle = 0;
+  setMode('simulate');
+  feedback('Bancada reiniciada. Ligue a ignição para começar.');
+};
 $('eduPlay').onclick = () => { presentation.eduPlaying = !presentation.eduPlaying; $('eduPlay').textContent = presentation.eduPlaying ? 'Ⅱ Pausar ciclo' : '▷ Reproduzir ciclo'; $('eduPlay').setAttribute('aria-pressed', String(presentation.eduPlaying)); };
 $('eduSpeed').addEventListener('change', () => { presentation.eduSpeed = Number($<HTMLSelectElement>('eduSpeed').value); });
 $('phase').addEventListener('input', () => { presentation.eduAngle = Number($<HTMLInputElement>('phase').value); if (presentation.eduPlaying) $('eduPlay').click(); });
@@ -126,7 +178,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-hold]')
 const keys: Record<string, Pedal> = { Space: 'throttle', KeyB: 'brake', KeyC: 'clutch', KeyE: 'starter' };
 window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if ($<HTMLDialogElement>('help').open || $<HTMLDialogElement>('credits').open) return;
+  if (document.querySelector('dialog[open]')) return;
   const target = e.target as HTMLElement;
   // Busca mantém a digitação; sliders continuam com ←/→ e Tab. Atalhos funcionam após ajustar pedais/volume.
   if (e.defaultPrevented || target.isContentEditable || target.matches('input:not([type=range]), textarea')) return;
@@ -169,6 +221,7 @@ function updateUI(angle: number) {
     $('eduAngle').textContent = `${Math.floor(angle)}° / 720°`; $<HTMLInputElement>('phase').value = String(Math.floor(angle));
   }
   drawWave();
+  fairLab.update(s);
 }
 function frame(now: number) {
   const dt = lastNow ? Math.min((now - lastNow) / 1000, 0.05) : 0; lastNow = now;
@@ -184,6 +237,8 @@ function frame(now: number) {
   }
   requestAnimationFrame(frame);
 }
+const fairLab = new FairLab(presentation, () => model, () => { explode(0); setMode('education'); }, releaseAll);
+installGallery(releaseAll);
 try {
   model = new AtlasRenderer($('viewer'), selectPart);
   model.load().then(() => { $('loading').hidden = true; $('partCount').textContent = `${model.records.length} peças originais`; feedback('Modelo carregado. Ligue a ignição ou explore o ciclo em câmera lenta.'); }).catch((error: unknown) => { console.error('Falha ao carregar o modelo Atlas:', error); $('loading').innerHTML = 'Não foi possível carregar o modelo. Reinicie o servidor local e recarregue a página.'; });
